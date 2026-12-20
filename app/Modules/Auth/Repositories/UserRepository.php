@@ -105,9 +105,8 @@ class UserRepository
 
     /**
      * Get paginated users with their roles eager-loaded, optionally filtered
-     * by search and/or scoped to a user type and owning company/vendor
-     * (used to restrict the user-roles listing to an actor's assignment
-     * scope, e.g. a Company Admin only seeing their own company's users).
+     * by search and/or scoped to a user type (used to restrict the user-roles
+     * listing to an actor's assignment scope).
      */
     public function paginateWithRoles(
         int $perPage = 15,
@@ -115,8 +114,6 @@ class UserRepository
         string $sortDirection = 'desc',
         ?string $search = null,
         ?UserType $userType = null,
-        ?int $companyId = null,
-        ?int $vendorId = null,
     ): LengthAwarePaginator {
         $query = $this->user->query()->with('roles');
 
@@ -129,14 +126,6 @@ class UserRepository
 
         if ($userType !== null) {
             $query->where('type', $userType);
-        }
-
-        if ($companyId !== null) {
-            $query->whereHas('profile', fn ($q) => $q->where('company_id', $companyId));
-        }
-
-        if ($vendorId !== null) {
-            $query->whereHas('profile', fn ($q) => $q->where('vendor_id', $vendorId));
         }
 
         return $query->orderBy($sortBy, $sortDirection)->paginate($perPage);

@@ -31,4 +31,10 @@ export const navigationIcons: Record<string, string> = {
     plus: 'M12 5v14M5 12h14',
     camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     back: 'M15 5l-7 7 7 7',
+    search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20',
+    minus: 'M5 12h14',
+    check: 'M5 12.5l4.5 4.5L19 7.5',
+    eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    up: 'M6 15l6-6 6 6',
+    down: 'M6 9l6 6 6-6',
 };

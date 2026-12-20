@@ -47,7 +47,7 @@ class AuthService
      * Create a new customer account along with its user profile, mirroring
      * the admin "create user" flow in UserProfileService. Every
      * self-registered account starts out pending and gets no admin role:
-     * the storefront routes it uses need none.
+     * the self-service profile pages it uses need none.
      */
     public function register(RegisterDTO $dto): User
     {
@@ -57,8 +57,6 @@ class AuthService
             'email' => $dto->email,
             'phone' => $dto->phone,
             'password' => $dto->password,
-            'company_id' => $dto->company_id,
-            'vendor_id' => $dto->vendor_id,
             'status' => UserStatus::Pending->value,
             'email_verified' => false,
         ]));

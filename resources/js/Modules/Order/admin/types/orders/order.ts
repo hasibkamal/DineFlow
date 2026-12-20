@@ -53,9 +53,15 @@ export interface Order {
     paypay_amount: string | null;
     payment_status: PaymentStatus;
     order_status: OrderStatus;
+    /** Why the whole order was cancelled, from the cancel dialog. */
+    cancel_reason: string | null;
     order_date: string | null;
+    /** When the payment was first taken. */
+    paid_at: string | null;
     print_request: boolean;
     items_count?: number;
+    /** Total quantity over all items, on list rows. */
+    items_quantity?: number;
     rounds?: OrderRound[];
     items?: OrderItem[];
     is_archive: boolean;
@@ -84,18 +90,29 @@ export interface OrderPaginated {
 export type OrderStats = Record<OrderStatus, number>;
 
 export interface OrderFilters {
-    search?: string;
-    order_status?: OrderStatus;
-    payment_status?: PaymentStatus;
+    search?: string | null;
+    order_status?: OrderStatus | null;
+    payment_status?: PaymentStatus | null;
     sort_by?: string;
     sort_direction?: 'asc' | 'desc';
     per_page?: number;
+    /** Period id: today, yesterday, 7, 15, month, 90, 180, year or custom. */
+    period?: string | null;
+    from?: string | null;
+    to?: string | null;
+    staff?: number | null;
 }
 
 export interface OrderOptions {
     orderStatuses: Option[];
     paymentStatuses: Option[];
     paymentMethods: Option[];
+    cancelReasons: Option[];
+}
+
+export interface StaffOption {
+    id: number;
+    name: string;
 }
 
 export interface OrderFormData {

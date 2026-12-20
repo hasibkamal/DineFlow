@@ -107,8 +107,8 @@ test('users without permission cannot view orders', function () {
 });
 
 test('managers can list orders newest first, excluding archived ones, with status counts', function () {
-    $older = Order::factory()->create();
-    $newer = Order::factory()->status(OrderStatus::Completed)->create();
+    $older = Order::factory()->create(['order_date' => now()->subHour()]);
+    $newer = Order::factory()->status(OrderStatus::Completed)->create(['order_date' => now()]);
     Order::factory()->create(['is_archive' => true]);
     OrderItem::factory()->count(2)->create(['order_id' => $newer->id]);
 
@@ -286,4 +286,240 @@ test('rounds and items are linked through the round_id column', function () {
     expect($round->items->pluck('id')->all())->toBe([$item->id])
         ->and($item->round->is($round))->toBeTrue()
         ->and($round->order->items->pluck('id')->all())->toBe([$item->id]);
+});
+
+test('a kitchen print marks the rounds printed, all of them or just the one asked for', function () {
+    $order = Order::factory()->create();
+    [$first, $second] = OrderRound::factory()->count(2)->create(['order_id' => $order->id, 'is_printed' => false]);
+
+    $this->actingAs(orderManager())
+        ->post(route('admin.orders.print-request', $order), ['kind' => 'kitchen', 'round_id' => $first->id, 'copies' => 2])
+        ->assertRedirect();
+
+    expect($first->refresh()->is_printed)->toBeTrue()
+        ->and($second->refresh()->is_printed)->toBeFalse()
+        ->and($order->refresh()->print_request)->toBeTrue();
+
+    $this->actingAs(orderManager())
+        ->post(route('admin.orders.print-request', $order), ['kind' => 'kitchen'])
+        ->assertRedirect();
+
+    expect($second->refresh()->is_printed)->toBeTrue();
+});
+
+test('a print request validates the kind, the round and the copies', function () {
+    $order = Order::factory()->create();
+    $otherRound = OrderRound::factory()->create();
+
+    $this->actingAs(orderManager())
+        ->post(route('admin.orders.print-request', $order), ['kind' => 'menu', 'round_id' => $otherRound->id, 'copies' => 10])
+        ->assertSessionHasErrors(['kind', 'round_id', 'copies']);
+});
+
+test('taking a payment completes the order and records each method', function () {
+    $order = Order::factory()->create(['total_amount' => 4500]);
+    $round = OrderRound::factory()->create(['order_id' => $order->id, 'is_printed' => false]);
+
+    $this->actingAs(orderManager())
+        ->post(route('admin.orders.payment', $order), ['cash' => 2000, 'card' => 2500, 'paypay' => null])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $order->refresh();
+
+    expect($order->order_status)->toBe(OrderStatus::Completed)
+        ->and($order->payment_status)->toBe(PaymentStatus::Paid)
+        ->and((int) $order->cash_amount)->toBe(2000)
+        ->and((int) $order->card_amount)->toBe(2500)
+        ->and((int) $order->paypay_amount)->toBe(0)
+        ->and((int) $order->paid_amount)->toBe(4500)
+        ->and($order->payment_method)->toBe('mixed')
+        ->and($order->paid_at)->not->toBeNull()
+        ->and($round->refresh()->is_printed)->toBeTrue();
+});
+
+test('a single payment method is stored as that method', function () {
+    $order = Order::factory()->create(['total_amount' => 1200]);
+
+    $this->actingAs(orderManager())
+        ->post(route('admin.orders.payment', $order), ['card' => 1200])
+        ->assertSessionHasNoErrors();
+
+    expect($order->refresh()->payment_method)->toBe('card');
+});
+
+test('the payment amounts must add up to the order total', function () {
+    $order = Order::factory()->create(['total_amount' => 3000]);
+
+    $this->actingAs(orderManager())
+        ->post(route('admin.orders.payment', $order), ['cash' => 1000, 'card' => 1000])
+        ->assertSessionHasErrors(['cash' => 'The amounts must add up to the order total.']);
+
+    expect($order->refresh()->payment_status)->toBe(PaymentStatus::Unpaid);
+});
+
+test('changing a payment keeps the first paid time', function () {
+    $order = Order::factory()->create(['total_amount' => 1000]);
+
+    $this->actingAs(orderManager())->post(route('admin.orders.payment', $order), ['cash' => 1000]);
+    $paidAt = $order->refresh()->paid_at;
+
+    $this->travel(5)->minutes();
+    $this->actingAs(orderManager())->post(route('admin.orders.payment', $order), ['paypay' => 1000]);
+
+    expect($order->refresh()->paid_at->equalTo($paidAt))->toBeTrue()
+        ->and($order->payment_method)->toBe('paypay')
+        ->and((int) $order->cash_amount)->toBe(0);
+});
+
+test('a paid order can be marked unpaid again', function () {
+    $order = Order::factory()->create(['total_amount' => 1000]);
+    $this->actingAs(orderManager())->post(route('admin.orders.payment', $order), ['cash' => 1000]);
+
+    $this->actingAs(orderManager())
+        ->delete(route('admin.orders.payment.destroy', $order))
+        ->assertRedirect();
+
+    $order->refresh();
+
+    expect($order->payment_status)->toBe(PaymentStatus::Unpaid)
+        ->and($order->order_status)->toBe(OrderStatus::Pending)
+        ->and($order->paid_at)->toBeNull()
+        ->and($order->payment_method)->toBeNull();
+});
+
+test('an order is cancelled with one of the listed reasons', function () {
+    $order = Order::factory()->create();
+
+    $this->actingAs(orderManager())
+        ->post(route('admin.orders.cancel', $order), ['reason' => 'Because'])
+        ->assertSessionHasErrors('reason');
+
+    $this->actingAs(orderManager())
+        ->post(route('admin.orders.cancel', $order), ['reason' => 'Sold out'])
+        ->assertSessionHasNoErrors();
+
+    expect($order->refresh()->order_status)->toBe(OrderStatus::Canceled)
+        ->and($order->cancel_reason)->toBe('Sold out');
+});
+
+test('a cancel request can be declined', function () {
+    $order = Order::factory()->status(OrderStatus::CancelRequest)->create();
+
+    $this->actingAs(orderManager())
+        ->post(route('admin.orders.decline-cancel', $order))
+        ->assertRedirect();
+
+    expect($order->refresh()->order_status)->toBe(OrderStatus::Pending);
+});
+
+test('viewers cannot take payments, cancel or edit items', function () {
+    $order = Order::factory()->create(['total_amount' => 1000]);
+    $item = OrderItem::factory()->create(['order_id' => $order->id]);
+
+    $this->actingAs(orderViewer())->post(route('admin.orders.payment', $order), ['cash' => 1000])->assertForbidden();
+    $this->actingAs(orderViewer())->post(route('admin.orders.cancel', $order), ['reason' => 'Sold out'])->assertForbidden();
+    $this->actingAs(orderViewer())
+        ->put(route('admin.orders.items.update', $order), ['items' => [['id' => $item->id, 'quantity' => 1]]])
+        ->assertForbidden();
+});
+
+test('editing quantities updates the total, removes zero lines and empty rounds', function () {
+    $order = Order::factory()->create(['total_amount' => 0]);
+    [$kept, $emptied] = OrderRound::factory()->count(2)->create(['order_id' => $order->id]);
+    $changed = OrderItem::factory()->create(['order_id' => $order->id, 'round_id' => $kept->id, 'price' => '500', 'quantity' => '1']);
+    $removed = OrderItem::factory()->create(['order_id' => $order->id, 'round_id' => $emptied->id, 'price' => '800', 'quantity' => '2']);
+
+    $this->actingAs(orderManager())
+        ->put(route('admin.orders.items.update', $order), ['items' => [
+            ['id' => $changed->id, 'quantity' => 3],
+            ['id' => $removed->id, 'quantity' => 0],
+        ]])
+        ->assertSessionHasNoErrors();
+
+    expect((int) $changed->refresh()->quantity)->toBe(3)
+        ->and((int) $order->refresh()->total_amount)->toBe(1500);
+
+    $this->assertSoftDeleted($removed);
+    $this->assertSoftDeleted($emptied);
+    $this->assertNotSoftDeleted($kept);
+});
+
+test('items of another order cannot be edited', function () {
+    $order = Order::factory()->create();
+    $foreign = OrderItem::factory()->create();
+
+    $this->actingAs(orderManager())
+        ->put(route('admin.orders.items.update', $order), ['items' => [['id' => $foreign->id, 'quantity' => 1]]])
+        ->assertSessionHasErrors('items.0.id');
+});
+
+test('the pending list holds every open order with item quantities, oldest first', function () {
+    $older = Order::factory()->status(OrderStatus::Pending)->create(['order_date' => now()->subHour()]);
+    $request = Order::factory()->status(OrderStatus::CancelRequest)->create(['order_date' => now()]);
+    Order::factory()->status(OrderStatus::Completed)->create();
+    OrderItem::factory()->create(['order_id' => $older->id, 'quantity' => '2']);
+    OrderItem::factory()->create(['order_id' => $older->id, 'quantity' => '3']);
+
+    $this->actingAs(orderManager())
+        ->get(route('admin.orders.index', ['order_status' => 'pending']))
+        ->assertInertia(fn ($page) => $page
+            ->where('orders.data.0.id', $older->id)
+            ->where('orders.data.0.items_quantity', 5)
+            ->where('orders.data.1.id', $request->id)
+            ->has('orders.data', 2)
+            ->has('cancelReasons', 4));
+});
+
+test('completed orders are listed by paid date and can be filtered by period and staff', function () {
+    $staff = User::factory()->core()->create();
+    $today = Order::factory()->status(OrderStatus::Completed)->create(['paid_at' => now(), 'user_id' => $staff->id]);
+    $lastMonth = Order::factory()->status(OrderStatus::Completed)->create(['paid_at' => now()->subDays(40), 'order_date' => now()->subDays(40)]);
+
+    $this->actingAs(orderManager())
+        ->get(route('admin.orders.index', ['order_status' => 'completed']))
+        ->assertInertia(fn ($page) => $page
+            ->where('filters.period', '7')
+            ->has('orders.data', 1)
+            ->where('orders.data.0.id', $today->id));
+
+    $this->actingAs(orderManager())
+        ->get(route('admin.orders.index', ['order_status' => 'completed', 'period' => '90']))
+        ->assertInertia(fn ($page) => $page->has('orders.data', 2));
+
+    $this->actingAs(orderManager())
+        ->get(route('admin.orders.index', ['order_status' => 'completed', 'period' => '90', 'staff' => $staff->id]))
+        ->assertInertia(fn ($page) => $page
+            ->has('orders.data', 1)
+            ->where('orders.data.0.id', $today->id)
+            ->where('staff.0.id', $staff->id));
+
+    $this->actingAs(orderManager())
+        ->get(route('admin.orders.index', [
+            'order_status' => 'completed',
+            'period' => 'custom',
+            'from' => now()->subDays(45)->toDateString(),
+            'to' => now()->subDays(35)->toDateString(),
+        ]))
+        ->assertInertia(fn ($page) => $page->has('orders.data', 1)->where('orders.data.0.id', $lastMonth->id));
+});
+
+test('orders can be searched by the staff member name', function () {
+    $staff = User::factory()->core()->create(['name' => 'Rina Sato']);
+    $order = Order::factory()->create(['user_id' => $staff->id]);
+    Order::factory()->create();
+
+    $this->actingAs(orderManager())
+        ->get(route('admin.orders.index', ['search' => 'Rina']))
+        ->assertInertia(fn ($page) => $page->has('orders.data', 1)->where('orders.data.0.id', $order->id));
+});
+
+test('deleting from a filtered list returns to that list', function () {
+    $order = Order::factory()->status(OrderStatus::Canceled)->create();
+    $list = route('admin.orders.index', ['order_status' => 'canceled']);
+
+    $this->actingAs(orderManager())
+        ->from($list)
+        ->delete(route('admin.orders.destroy', $order))
+        ->assertRedirect($list);
 });

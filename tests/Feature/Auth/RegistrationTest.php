@@ -98,8 +98,8 @@ test('registration ignores submitted company_id and vendor_id', function () {
     $this->assertAuthenticated();
 
     $profile = User::where('email', 'stray-ids@example.com')->first()->profile;
-    expect($profile->company_id)->toBeNull()
-        ->and($profile->vendor_id)->toBeNull();
+    expect($profile)->not->toBeNull()
+        ->and($profile->getAttributes())->not->toHaveKeys(['company_id', 'vendor_id', 'customer_id']);
 });
 
 test('phone is required to register', function () {

@@ -91,13 +91,14 @@ class HandleInertiaRequests extends Middleware
 
         $counts = Order::query()
             ->withoutArchived()
-            ->whereIn('order_status', [OrderStatus::Pending, OrderStatus::CancelRequest])
+            ->whereIn('order_status', OrderStatus::open())
             ->selectRaw('order_status, COUNT(*) as count')
             ->groupBy('order_status')
             ->pluck('count', 'order_status');
 
+        // Pending orders lists every open order, cancel requests included.
         return [
-            'pending' => (int) ($counts[OrderStatus::Pending->value] ?? 0),
+            'pending' => (int) $counts->sum(),
             'cancelRequests' => (int) ($counts[OrderStatus::CancelRequest->value] ?? 0),
         ];
     }

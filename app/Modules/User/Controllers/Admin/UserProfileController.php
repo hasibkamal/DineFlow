@@ -71,7 +71,7 @@ class UserProfileController extends Controller
 
         return Inertia::render('User/Admin/users/Show', [
             // ->resolve() returns a flat array (no "data" envelope) so the
-            // page can read user.id, user.created_at, user.customer_id, etc.
+            // page can read user.id, user.created_at, etc.
             'user' => (new UserResource($userProfile->load('user.roles')))->resolve(),
         ]);
     }

@@ -27,7 +27,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'paypay_amount',
     'payment_status',
     'order_status',
+    'cancel_reason',
     'order_date',
+    'paid_at',
     'print_request',
     'status',
     'is_archive',
@@ -58,6 +60,7 @@ class Order extends Model
             'payment_status' => PaymentStatus::class,
             'order_status' => OrderStatus::class,
             'order_date' => 'datetime',
+            'paid_at' => 'datetime',
             'print_request' => 'boolean',
             'is_archive' => 'boolean',
             'created_at' => 'datetime',
@@ -97,13 +100,14 @@ class Order extends Model
     }
 
     /**
-     * Match the tracking number or table number.
+     * Match the tracking number, table number or the staff member's name.
      */
     public function scopeSearch(Builder $query, string $search): Builder
     {
         return $query->where(function (Builder $q) use ($search) {
             $q->where('tracking_number', 'like', "%{$search}%")
-                ->orWhere('table_number', 'like', "%{$search}%");
+                ->orWhere('table_number', 'like', "%{$search}%")
+                ->orWhereHas('user', fn (Builder $user) => $user->where('name', 'like', "%{$search}%"));
         });
     }
 

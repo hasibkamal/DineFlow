@@ -15,9 +15,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'user_id',
-    'customer_id',
-    'company_id',
-    'vendor_id',
     'designation',
     'code',
     'alternative_email',

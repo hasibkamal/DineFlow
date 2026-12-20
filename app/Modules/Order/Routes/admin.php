@@ -14,6 +14,15 @@ Route::middleware(['web', 'auth', 'verified', 'check'])->group(function () {
         ->only(['index', 'show', 'edit', 'update', 'destroy'])
         ->names('admin.orders');
 
-    Route::post('admin/orders/{order}/print-request', [OrderController::class, 'requestPrint'])
-        ->name('admin.orders.print-request');
+    Route::controller(OrderController::class)
+        ->prefix('admin/orders/{order}')
+        ->name('admin.orders.')
+        ->group(function () {
+            Route::post('/print-request', 'requestPrint')->name('print-request');
+            Route::post('/payment', 'takePayment')->name('payment');
+            Route::delete('/payment', 'markUnpaid')->name('payment.destroy');
+            Route::post('/cancel', 'cancel')->name('cancel');
+            Route::post('/decline-cancel', 'declineCancelRequest')->name('decline-cancel');
+            Route::put('/items', 'updateItems')->name('items.update');
+        });
 });

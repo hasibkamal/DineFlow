@@ -12,8 +12,6 @@ readonly class UserProfileDTO
         public ?string $phone,         // belongs to users table
         public string $password,      // belongs to users table
         public ?int $user_id = null,
-        public ?int $company_id = null,
-        public ?int $vendor_id = null,
         public ?string $status = null,
         public ?string $designation = null,
         public ?string $code = null,
@@ -48,8 +46,6 @@ readonly class UserProfileDTO
             phone: $data['phone'] ?? null,
             password: $data['password'] ?? '',
             user_id: $data['user_id'] ?? null,
-            company_id: $data['company_id'] ?? null,
-            vendor_id: $data['vendor_id'] ?? null,
             status: $data['status'] ?? null,
             designation: $data['designation'] ?? null,
             code: $data['code'] ?? null,
@@ -78,19 +74,11 @@ readonly class UserProfileDTO
      * Only columns that exist in user_profiles table.
      * name/email/phone/password stay in users table — do NOT include here.
      *
-     * company_id/vendor_id are only set by self-registration, so they are left
-     * out when empty to keep an admin edit from clearing them.
-     *
      * @return array<string, mixed>
      */
     public function toProfileArray(): array
     {
-        $organizationIds = array_filter(
-            ['company_id' => $this->company_id, 'vendor_id' => $this->vendor_id],
-            fn (?int $id): bool => $id !== null,
-        );
-
-        return $organizationIds + [
+        return [
             'user_id' => $this->user_id,
             'status' => $this->status,
             'designation' => $this->designation,

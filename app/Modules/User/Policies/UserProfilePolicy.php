@@ -89,24 +89,11 @@ class UserProfilePolicy
     /**
      * Resolve whether the actor's data scope covers user profiles.
      *
-     * Core users are unrestricted. Vendor/Company users are limited to users
-     * registered under their vendor/company. Customer users have no management access.
+     * Only core users manage users; every other type has no management access.
      * Role-based authorization is enforced through permission checks.
-     *
-     * When called without a UserProfile, checks if user has data scope to manage users.
-     * When called with a UserProfile, validates access to that specific user.
      */
     private function withinScope(User $user, ?UserProfile $userProfile = null): bool
     {
-        return match ($user->type) {
-            UserType::Core => true,
-            UserType::Vendor => $userProfile
-                ? ($user->profile?->vendor_id !== null && $userProfile->vendor_id === $user->profile->vendor_id)
-                : $user->profile?->vendor_id !== null,
-            UserType::Company => $userProfile
-                ? ($user->profile?->company_id !== null && $userProfile->company_id === $user->profile->company_id)
-                : $user->profile?->company_id !== null,
-            UserType::Customer => false,
-        };
+        return $user->type === UserType::Core;
     }
 }

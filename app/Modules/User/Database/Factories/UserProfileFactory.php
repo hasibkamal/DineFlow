@@ -23,9 +23,6 @@ class UserProfileFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'customer_id' => null,
-            'company_id' => null,
-            'vendor_id' => null,
             'designation' => fake()->jobTitle(),
             'code' => strtoupper(fake()->bothify('USR-####')),
             'alternative_email' => fake()->unique()->safeEmail(),
@@ -57,47 +54,38 @@ class UserProfileFactory extends Factory
     }
 
     /**
-     * State for customer profiles.
+     * State for customer profiles. A profile's kind comes from its user's
+     * `type`, so this adds nothing; it is kept for readable test setup.
      */
     public function customer(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'company_id' => null,
-            'vendor_id' => null,
-        ]);
+        return $this;
     }
 
     /**
-     * State for company profiles.
+     * State for company profiles. A profile's kind comes from its user's
+     * `type`, so this adds nothing; it is kept for readable test setup.
      */
     public function company(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'customer_id' => null,
-            'vendor_id' => null,
-        ]);
+        return $this;
     }
 
     /**
-     * State for vendor profiles.
+     * State for vendor profiles. A profile's kind comes from its user's
+     * `type`, so this adds nothing; it is kept for readable test setup.
      */
     public function vendor(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'customer_id' => null,
-            'company_id' => null,
-        ]);
+        return $this;
     }
 
     /**
-     * State for core (internal) profiles.
+     * State for core (internal) profiles. A profile's kind comes from its user's
+     * `type`, so this adds nothing; it is kept for readable test setup.
      */
     public function core(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'customer_id' => null,
-            'company_id' => null,
-            'vendor_id' => null,
-        ]);
+        return $this;
     }
 }

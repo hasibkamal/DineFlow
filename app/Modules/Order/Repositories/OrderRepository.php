@@ -2,11 +2,13 @@
 
 namespace App\Modules\Order\Repositories;
 
+use App\Models\User;
 use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Models\Order;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class OrderRepository
 {
@@ -14,9 +16,15 @@ class OrderRepository
      * Columns the admin list may be sorted by; anything else falls back to `id`.
      */
     public const SORTABLE_COLUMNS = [
-        'id', 'tracking_number', 'table_number', 'total_amount', 'payment_status', 'order_status', 'order_date', 'created_at',
+        'id', 'tracking_number', 'table_number', 'total_amount', 'payment_status', 'order_status', 'order_date',
+        'paid_at', 'payment_method', 'cancel_reason', 'user_id', 'items_quantity', 'created_at',
     ];
 
+    /**
+     * The admin order list. `pending` covers every open order (pending, preparing and cancel requested),
+     * as the pending orders list shows cancel requests flagged among them. The period filter reads
+     * `paid_at` for completed orders (the order date when it has none) and `order_date` for the rest.
+     */
     public function paginate(
         int $perPage = 15,
         string $sortBy = 'id',
@@ -24,15 +32,40 @@ class OrderRepository
         ?string $search = null,
         ?string $orderStatus = null,
         ?string $paymentStatus = null,
+        ?string $from = null,
+        ?string $to = null,
+        ?int $staffId = null,
     ): LengthAwarePaginator {
         $sortBy = in_array($sortBy, self::SORTABLE_COLUMNS, true) ? $sortBy : 'id';
         $sortDirection = strtolower($sortDirection) === 'asc' ? 'asc' : 'desc';
+        $dateColumn = $orderStatus === OrderStatus::Completed->value ? DB::raw('COALESCE(paid_at, order_date)') : 'order_date';
 
         return $this->applyFilters($search, $orderStatus, $paymentStatus)
-            ->with('user:id,name')
+            ->when($from, fn (Builder $query) => $query->where($dateColumn, '>=', Carbon::parse($from)->startOfDay()))
+            ->when($to, fn (Builder $query) => $query->where($dateColumn, '<=', Carbon::parse($to)->endOfDay()))
+            ->when($staffId, fn (Builder $query) => $query->where('user_id', $staffId))
+            ->with($this->detailRelations())
             ->withCount('items')
+            ->withSum('items as items_quantity', 'quantity')
             ->orderBy($sortBy, $sortDirection)
-            ->paginate($perPage);
+            ->orderBy('id', $sortDirection)
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * Staff who opened at least one order, for the completed orders staff filter.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    public function staffWithOrders(): array
+    {
+        return User::query()
+            ->whereIn('id', Order::query()->withoutArchived()->whereNotNull('user_id')->select('user_id'))
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name])
+            ->all();
     }
 
     /**
@@ -68,13 +101,7 @@ class OrderRepository
      */
     public function loadDetails(Order $order): Order
     {
-        return $order->load([
-            'user:id,name,email',
-            'rounds' => fn ($query) => $query->orderBy('id'),
-            'rounds.user:id,name',
-            'items' => fn ($query) => $query->orderBy('id'),
-            'items.product:id,name,image',
-        ]);
+        return $order->load($this->detailRelations());
     }
 
     /**
@@ -123,12 +150,29 @@ class OrderRepository
             ->all();
     }
 
+    /**
+     * What the order details panel, the tickets and the bill need.
+     *
+     * @return array<int|string, mixed>
+     */
+    private function detailRelations(): array
+    {
+        return [
+            'user:id,name,email',
+            'rounds' => fn ($query) => $query->orderBy('id'),
+            'rounds.user:id,name',
+            'items' => fn ($query) => $query->orderBy('id'),
+            'items.product:id,name,name_ja,image',
+        ];
+    }
+
     private function applyFilters(?string $search, ?string $orderStatus, ?string $paymentStatus): Builder
     {
         return Order::query()
             ->withoutArchived()
             ->when($search, fn (Builder $query) => $query->search($search))
-            ->when($orderStatus, fn (Builder $query) => $query->where('order_status', $orderStatus))
+            ->when($orderStatus === OrderStatus::Pending->value, fn (Builder $query) => $query->whereIn('order_status', OrderStatus::open()))
+            ->when($orderStatus && $orderStatus !== OrderStatus::Pending->value, fn (Builder $query) => $query->where('order_status', $orderStatus))
             ->when($paymentStatus, fn (Builder $query) => $query->where('payment_status', $paymentStatus));
     }
 }

@@ -14,7 +14,6 @@ test('users index lists every user, including ones without a profile', function 
 
     $withProfile = User::factory()->create(['type' => 'customer', 'name' => 'Has Profile']);
     $withProfile->profile->update([
-        'customer_id' => 1,
         'alternative_email' => 'alt@example.com',
     ]);
 
@@ -36,7 +35,6 @@ test('users index search matches a profile field that only exists on user_profil
 
     $target = User::factory()->create(['name' => 'Searchable Target']);
     $target->profile->update([
-        'customer_id' => 1,
         'alternative_email' => 'unique-alt-email@example.com',
     ]);
 

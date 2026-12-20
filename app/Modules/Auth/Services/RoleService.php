@@ -221,8 +221,8 @@ class RoleService
 
     /**
      * Get paginated users with their roles eager-loaded, scoped to the
-     * given actor's role-assignment scope (e.g. a Company Admin only ever
-     * sees users in their own company) — backs the user-roles listing.
+     * given actor's role-assignment scope (e.g. an Admin only sees core
+     * users) — backs the user-roles listing.
      */
     public function getPaginatedUsersWithRoles(
         User $actor,
@@ -239,8 +239,6 @@ class RoleService
             sortDirection: $sortDirection,
             search: $search,
             userType: $scope?->userType,
-            companyId: $scope?->companyId,
-            vendorId: $scope?->vendorId,
         );
     }
 
@@ -284,13 +282,11 @@ class RoleService
      * The single role type the given actor is confined to when browsing the
      * Roles list, or null if they may see every type:
      *
-     * - Company Admin: 'company' — only their own company's roles.
-     * - Vendor Admin: 'vendor' — only their own vendor's roles.
      * - Admin: 'core' — only core-type roles.
      * - Super Admin / Developer: null — no restriction, every type.
      * - Anyone who passed RolePolicy::viewAny() on a bare 'role.view'
-     *   permission but resolved no assignment scope at all (e.g. a Company
-     *   Admin whose profile has no company_id yet): NO_ACCESSIBLE_TYPE — a
+     *   permission but resolved no assignment scope at all (a user with no
+     *   Super Admin, Developer or Admin role): NO_ACCESSIBLE_TYPE — a
      *   sentinel that matches no real role, so they see nothing rather than
      *   every role. A null scope is NOT the same as being unrestricted.
      *
@@ -312,11 +308,10 @@ class RoleService
     /**
      * The role type values the given actor is allowed to view or manage in
      * the role management screens, per their assignment scope: every type
-     * for Super Admin/Developer, a single type for Admin/Company
-     * Admin/Vendor Admin, none otherwise — including anyone who passed
-     * RolePolicy::viewAny() on a bare 'role.view' permission but resolved no
-     * assignment scope at all (e.g. a Company Admin whose profile has no
-     * company_id yet). A null scope is never treated as "every type".
+     * for Super Admin/Developer, the core type for Admin, none otherwise —
+     * including anyone who passed RolePolicy::viewAny() on a bare 'role.view'
+     * permission but resolved no assignment scope at all. A null scope is
+     * never treated as "every type".
      *
      * @return list<string>
      */

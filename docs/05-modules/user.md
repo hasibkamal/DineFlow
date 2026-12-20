@@ -23,7 +23,6 @@ Table: `user_profiles`
 | Column | Type | Notes |
 |--------|------|-------|
 | `user_id` | integer | indexed → users.id |
-| `customer_id` / `company_id` / `vendor_id` | integer | nullable, indexed. Legacy columns: the Company, Vendor and Customer modules are gone, so nothing sets them (not the admin forms, self-registration or the self-service profile update); `UserProfilePolicy` still reads `company_id`/`vendor_id` for its scope |
 | `designation`, `code` | string | nullable |
 | `alternative_email`, `alternative_phone` | string | nullable |
 | `dob` | date | nullable, cast `date:Y-m-d` |
@@ -80,14 +79,7 @@ The inverse is `User::profile()` (HasOne). `HandleInertiaRequests` loads it on e
 
 ## Policies
 
-`UserProfilePolicy` pairs `user.*` permissions with a user-type data scope:
-
-| Actor type | Scope |
-|------------|-------|
-| Core | All users |
-| Company | Users whose profile `company_id` matches the actor's (actor must have a `company_id`) |
-| Vendor | Users whose profile `vendor_id` matches the actor's (actor must have a `vendor_id`) |
-| Customer | None |
+`UserProfilePolicy` pairs `user.*` permissions with a user-type check: only core users can manage users. Other types have no management access, whatever permissions they hold.
 
 | Ability | Permission |
 |---------|-----------|

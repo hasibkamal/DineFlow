@@ -14,9 +14,6 @@ return new class extends Migration
         Schema::create('user_profiles', function (Blueprint $table) {
             $table->id();
             $table->integer('user_id')->index();
-            $table->integer('customer_id')->nullable()->index();
-            $table->integer('company_id')->nullable()->index();
-            $table->integer('vendor_id')->nullable()->index();
             $table->string('designation')->nullable();
             $table->string('code')->nullable();
             $table->string('alternative_email')->nullable();

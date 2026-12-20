@@ -24,9 +24,6 @@ class StoreUserProfileApiRequest extends FormRequest
     {
         return [
             'type' => ['nullable', 'in:customer,company,vendor,core'],
-            'customer_id' => ['nullable', 'integer'],
-            'company_id' => ['nullable', 'integer'],
-            'vendor_id' => ['nullable', 'integer'],
             'designation' => ['nullable', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:255'],
             'alternative_email' => ['nullable', 'email', 'max:255'],

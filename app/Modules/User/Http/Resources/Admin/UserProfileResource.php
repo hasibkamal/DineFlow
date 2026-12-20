@@ -19,12 +19,8 @@ class UserProfileResource extends JsonResource
             // UserProfile fields
             'id' => $this->id,
             'user_id' => $this->user_id,
-            'customer_id' => $this->customer_id,
-            'company_id' => $this->company_id,
-            'vendor_id' => $this->vendor_id,
-
-            // Derived from the FK that is set — there is NO `type` column here
-            'type' => $this->resolveProfileType(),
+            // The account's type; user_profiles has no type column of its own.
+            'type' => $this->user?->type ?? UserType::Core,
 
             'designation' => $this->designation,
             'code' => $this->code,
@@ -57,15 +53,5 @@ class UserProfileResource extends JsonResource
             'updated_at' => $this->updated_at?->toIso8601String(),
             'deleted_at' => $this->deleted_at?->toIso8601String(),
         ];
-    }
-
-    private function resolveProfileType(): UserType
-    {
-        return match (true) {
-            ! is_null($this->customer_id) => UserType::Customer,
-            ! is_null($this->company_id) => UserType::Company,
-            ! is_null($this->vendor_id) => UserType::Vendor,
-            default => UserType::Core,
-        };
     }
 }

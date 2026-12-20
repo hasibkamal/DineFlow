@@ -12,8 +12,6 @@ readonly class RegisterDTO
         public string $password,
         public string $type = UserType::Customer->value,
         public ?string $phone = null,
-        public ?int $company_id = null,
-        public ?int $vendor_id = null,
     ) {}
 
     /**
@@ -27,8 +25,6 @@ readonly class RegisterDTO
             password: $data['password'],
             type: $data['type'] ?? UserType::Customer->value,
             phone: $data['phone'] ?? null,
-            company_id: $data['company_id'] ?? null,
-            vendor_id: $data['vendor_id'] ?? null,
         );
     }
 }

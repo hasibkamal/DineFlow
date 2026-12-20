@@ -12,6 +12,7 @@
 @import './admin/sub-categories.css' layer(components);
 @import './admin/products.css' layer(components);
 @import './admin/orders.css' layer(components);
+@import './admin/order-desk.css' layer(components);
 @import './admin/dashboard.css' layer(components);
 @import './admin/rich-text-editor.css' layer(components);
 @import './admin/credit-accounts.css' layer(components);

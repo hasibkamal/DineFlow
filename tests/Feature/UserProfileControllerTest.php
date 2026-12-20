@@ -8,6 +8,7 @@ use App\Modules\User\Models\UserProfile;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -460,8 +461,6 @@ test('storing and updating a customer user only writes the user and profile', fu
 
     $profile = User::where('email', 'shop.customer@example.com')->sole()->profile;
 
-    expect($profile->customer_id)->toBeNull();
-
     $this->put(route('users.update', $profile), [
         'user_type' => UserType::Customer->value,
         'name' => 'Shop Customer Renamed',
@@ -471,22 +470,25 @@ test('storing and updating a customer user only writes the user and profile', fu
     expect($profile->user->fresh()->name)->toBe('Shop Customer Renamed');
 });
 
-test('updating a user from the admin keeps the company and vendor set at registration', function () {
+test('updating a user from the admin ignores company, vendor and customer ids, which profiles no longer have', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
     $target = User::factory()->company()->create();
-    $target->profile->forceFill(['company_id' => 7, 'vendor_id' => 9])->save();
 
     $this->put(route('users.update', $target->profile), [
         'user_type' => UserType::Company->value,
         'name' => 'Company Staff',
         'email' => $target->email,
+        'company_id' => 7,
+        'vendor_id' => 9,
+        'customer_id' => 3,
     ])->assertRedirect(route('users.index'));
 
-    expect($target->profile->fresh())
-        ->company_id->toBe(7)
-        ->vendor_id->toBe(9);
+    expect($target->fresh()->name)->toBe('Company Staff')
+        ->and(Schema::hasColumns('user_profiles', ['customer_id']))->toBeFalse()
+        ->and(Schema::hasColumns('user_profiles', ['company_id']))->toBeFalse()
+        ->and(Schema::hasColumns('user_profiles', ['vendor_id']))->toBeFalse();
 });
 
 test('the users index is a plain list that ignores a user type filter', function () {

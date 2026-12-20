@@ -120,8 +120,7 @@ class RolePolicy
      *
      * - Super Admin / Developer: any matching-type role, to any user.
      * - Admin: core-type roles (except Super Admin/Developer), to core users.
-     * - Company Admin: company-type roles, to users in their own company.
-     * - Vendor Admin: vendor-type roles, to users in their own vendor.
+     * - Anyone else: nothing.
      */
     public function assign(User $user, Role $role, User $target): bool
     {
@@ -184,15 +183,7 @@ class RolePolicy
             return true;
         }
 
-        if ($target->type !== $scope->userType) {
-            return false;
-        }
-
-        return match ($scope->userType) {
-            UserType::Company => $scope->companyId !== null && $target->profile?->company_id === $scope->companyId,
-            UserType::Vendor => $scope->vendorId !== null && $target->profile?->vendor_id === $scope->vendorId,
-            default => true,
-        };
+        return $target->type === $scope->userType;
     }
 
     /**

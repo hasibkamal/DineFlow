@@ -50,7 +50,10 @@ function shellActiveTable(string $number): Table
     return Table::query()->create(['number' => $number, 'status' => TableStatus::Active]);
 }
 
-test('admin pages share pending and cancel request counts for order viewers', function () {
+/**
+ * The pending count matches the pending list: every open order, cancel requests included.
+ */
+test('admin pages share the open order and cancel request counts for order viewers', function () {
     Order::factory()->count(2)->status(OrderStatus::Pending)->create();
     Order::factory()->status(OrderStatus::CancelRequest)->create();
     Order::factory()->status(OrderStatus::Completed)->create();
@@ -59,7 +62,7 @@ test('admin pages share pending and cancel request counts for order viewers', fu
     $this->actingAs(shellAdmin([DashboardPermission::CoreView->value, OrderPermission::OrderView->value]))
         ->get(route('admin.dashboard.core'))
         ->assertInertia(fn ($page) => $page
-            ->where('adminCounts.pending', 2)
+            ->where('adminCounts.pending', 3)
             ->where('adminCounts.cancelRequests', 1));
 });
 

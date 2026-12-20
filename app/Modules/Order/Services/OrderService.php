@@ -5,6 +5,8 @@ namespace App\Modules\Order\Services;
 use App\Models\User;
 use App\Modules\Order\DTOs\OrderDTO;
 use App\Modules\Order\Enums\OrderStatus;
+use App\Modules\Order\Enums\PaymentMethod;
+use App\Modules\Order\Enums\PaymentStatus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderRound;
 use App\Modules\Order\Repositories\OrderRepository;
@@ -107,9 +109,116 @@ class OrderService
 
     /**
      * Ask for the order to be printed (picked up by the printing client).
+     * A kitchen print also marks the printed rounds: every round, or only the given one.
      */
-    public function requestPrint(Order $order): bool
+    public function requestPrint(Order $order, string $kind = 'bill', ?int $roundId = null): bool
     {
-        return $this->repository->update($order, ['print_request' => true]);
+        return DB::transaction(function () use ($order, $kind, $roundId): bool {
+            if ($kind === 'kitchen') {
+                $order->rounds()
+                    ->when($roundId, fn ($query) => $query->whereKey($roundId))
+                    ->update(['is_printed' => true]);
+            }
+
+            return $this->repository->update($order, ['print_request' => true]);
+        });
+    }
+
+    /**
+     * Record the payment and complete the order. The amounts per method must add up to the total.
+     * A first payment stamps `paid_at` and marks every round printed; changing it keeps both.
+     *
+     * @param  array{cash: int, card: int, paypay: int}  $amounts
+     */
+    public function takePayment(Order $order, array $amounts): Order
+    {
+        $used = array_keys(array_filter($amounts, fn (int $amount): bool => $amount > 0));
+
+        DB::transaction(function () use ($order, $amounts, $used): void {
+            $this->repository->update($order, [
+                'cash_amount' => $amounts['cash'],
+                'card_amount' => $amounts['card'],
+                'paypay_amount' => $amounts['paypay'],
+                'paid_amount' => array_sum($amounts),
+                'payment_method' => count($used) > 1 ? PaymentMethod::Mixed->value : ($used[0] ?? PaymentMethod::Cash->value),
+                'payment_status' => PaymentStatus::Paid,
+                'order_status' => OrderStatus::Completed,
+                'cancel_reason' => null,
+                'paid_at' => $order->paid_at ?? now(),
+            ]);
+
+            $order->rounds()->update(['is_printed' => true]);
+        });
+
+        return $order->refresh();
+    }
+
+    /**
+     * Undo the payment: the order goes back to the pending orders, unpaid.
+     */
+    public function markUnpaid(Order $order): Order
+    {
+        $this->repository->update($order, [
+            'cash_amount' => null,
+            'card_amount' => null,
+            'paypay_amount' => null,
+            'paid_amount' => null,
+            'payment_method' => null,
+            'payment_status' => PaymentStatus::Unpaid,
+            'order_status' => OrderStatus::Pending,
+            'paid_at' => null,
+        ]);
+
+        return $order->refresh();
+    }
+
+    /**
+     * Cancel the whole order with a reason. It moves to the cancelled orders and leaves sales.
+     */
+    public function cancel(Order $order, string $reason): Order
+    {
+        $this->repository->update($order, [
+            'order_status' => OrderStatus::Canceled,
+            'cancel_reason' => $reason,
+        ]);
+
+        return $order->refresh();
+    }
+
+    /**
+     * Turn down a staff cancel request: the order is pending again.
+     */
+    public function declineCancelRequest(Order $order): Order
+    {
+        $this->repository->update($order, ['order_status' => OrderStatus::Pending]);
+
+        return $order->refresh();
+    }
+
+    /**
+     * Change item quantities. A quantity of 0 removes the item, rounds left without
+     * items are removed, and the order total is recalculated.
+     *
+     * @param  array<int, int>  $quantities  Quantity keyed by order item id.
+     */
+    public function updateQuantities(Order $order, array $quantities): Order
+    {
+        DB::transaction(function () use ($order, $quantities): void {
+            foreach ($order->items()->whereKey(array_keys($quantities))->get() as $item) {
+                $quantity = $quantities[$item->id];
+
+                $quantity > 0
+                    ? $item->update(['quantity' => (string) $quantity])
+                    : $item->delete();
+            }
+
+            $order->rounds()->whereDoesntHave('items')->get()->each->delete();
+
+            $this->repository->update($order, [
+                'total_amount' => $order->items()->get()->sum(fn ($item) => $item->subtotal()),
+            ]);
+        });
+
+        return $order->refresh();
     }
 }

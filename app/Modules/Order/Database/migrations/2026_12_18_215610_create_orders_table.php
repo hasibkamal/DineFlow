@@ -22,7 +22,9 @@ return new class extends Migration
             $table->decimal('paypay_amount', 12, 2)->nullable();
             $table->enum('payment_status', ['unpaid', 'paid'])->default('unpaid');
             $table->enum('order_status', ['pending', 'prepare', 'completed', 'cancel-request', 'canceled'])->default('pending');
+            $table->string('cancel_reason')->nullable();
             $table->dateTime('order_date')->nullable();
+            $table->dateTime('paid_at')->nullable();
             $table->tinyInteger('print_request')->default(0);
             $table->defaultFields();
         });

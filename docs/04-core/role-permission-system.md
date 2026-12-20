@@ -46,16 +46,7 @@ Each module defines `app/Modules/{Module}/Enums/{Module}Permission.php` using `m
 
 ## Data Scoping
 
-Only `UserProfilePolicy` scopes by user type:
-
-| Actor type | Users they can manage |
-|------------|----------------------|
-| Core | All |
-| Company | Users with the same `profile.company_id` |
-| Vendor | Users with the same `profile.vendor_id` |
-| Customer | None |
-
-In practice only core users hold `user.*` permissions, so only they reach this scope. The other policies (Product, Category, CMS, Order, Dashboard, Notification, Role, Permission) check permissions only. The Dashboard policy also requires a core user, and `OrderPolicy::create`, which gates the staff ordering screen, allows any core user without a permission.
+Only `UserProfilePolicy` scopes by user type: core users can manage every user, and other types can manage none. Profiles have no company, vendor or customer link, so there is no narrower scope. The other policies (Product, Category, CMS, Order, Dashboard, Notification, Role, Permission) check permissions only. The Dashboard policy also requires a core user, and `OrderPolicy::create`, which gates the staff ordering screen, allows any core user without a permission.
 
 ## Role → Permission Assignment
 
