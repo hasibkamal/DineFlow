@@ -15,8 +15,8 @@ Table: `orders`
 | `id` | bigint | PK |
 | `tracking_number` | string | unique, nullable. Filled by `OrderObserver::creating` with `generateTrackingNumber('ORD')`: `ORD-{ddmmyy}-{000001}`, counting up within the day |
 | `user_id` | bigint | nullable; the staff member who opened the order |
-| `order_type` | string | `restaurant` (default) or `takeout` |
-| `table_number` | string | nullable; `Take Out` for take-out orders |
+| `order_type` | string | `restaurant` (default), `takeout`, or `uber` for a day's Uber sales (`OrderType`) |
+| `table_number` | string | nullable; `Take Out` for take-out orders, empty for Uber sales |
 | `total_amount` | decimal(12,2) | sum of the item subtotals, updated on every round |
 | `paid_amount` | decimal(12,2) | nullable |
 | `payment_method` | string | nullable; `PaymentMethod` |
@@ -57,6 +57,8 @@ Relationships: `order()`, `round()`, `product()`, `user()`. `subtotal()` returns
 | `OrderStatus` | `pending`, `prepare`, `completed`, `cancel-request`, `canceled`. `OrderStatus::open()` returns pending, prepare and cancel-request |
 | `PaymentStatus` | `unpaid`, `paid` |
 | `PaymentMethod` | `cash`, `card`, `paypay`, `mixed` |
+| `OrderType` | `restaurant`, `takeout`, `uber` |
+| `ListPeriod` | The list period picker: `today`, `yesterday`, `7`, `15`, `month`, `90`, `180`, `year`, `custom`. `ListPeriod::rangeOf()` turns one into Y-m-d dates |
 | `CancelReason` | `Entry mistake`, `Customer changed mind`, `Sold out`, `Took too long` |
 | `OrderPermission` | `order.view`, `order.edit`, `order.delete` |
 
@@ -75,6 +77,7 @@ Relationships: `order()`, `round()`, `product()`, `user()`. `subtotal()` returns
 | `markUnpaid($order)` | Clears the payment and puts the order back to pending |
 | `cancel($order, $reason)` | Cancelled, with the reason |
 | `declineCancelRequest($order)` | A cancel request goes back to pending |
+| `addUberSales($date, $amounts, $staff)` | Adds a day's Uber sales: a completed, paid `uber` order with no table or items, stamped 21:00 that day, with the card, PayPay and cash amounts |
 | `updateQuantities($order, $quantities)` | Item id to quantity; 0 deletes the item, empty rounds are deleted, and the total is recalculated |
 
 ### `StaffRoundService`
@@ -93,6 +96,7 @@ Each round carries its order's tracking number (`order_no`), status, staff name 
 `OrderRepository`:
 - `paginate()`: search, order-status, payment-status, date-range and staff filters, and a sort whitelist. `pending` lists every open order (pending, preparing and cancel requested). The date range applies to `paid_at` (the order date when there is none) for completed orders and to `order_date` for the rest. Rows carry `items_quantity`.
 - `staffWithOrders()`: the staff members who have orders, for the staff filter.
+- `transactions()`: completed orders paid in the period, restaurant (dine-in and take-out), Uber or both, searchable by order ID. `transactionTotals()`: the total and the amount per payment method over the same filter, search aside.
 - `stats()`: order counts per status.
 - `findOpenForTable()`, `loadDetails()` (user, rounds with staff, items with product), `openTotalsByTable()`.
 - `update()`, `delete()`, `forceDelete()` and `restore()`.
@@ -130,6 +134,13 @@ Each round carries its order's tracking number (`order_no`), status, staff name 
 
 All of these need `order.edit`, except the delete, which needs `order.delete`.
 
+| Method | Path | Name |
+|--------|------|------|
+| GET | `/admin/transactions` | `admin.transactions.index` (`TransactionController`; filters: `period` (default `7`), `from`, `to`, `channel` (`restaurant` or `uber`), `search`, `sort_by`, `sort_direction`, `per_page`) |
+| POST | `/admin/transactions/uber` | `admin.transactions.uber.store` (`StoreUberSalesRequest`: `date` up to today, `card`, `paypay`, `cash`, at least one above 0) |
+
+The list needs `order.view`; adding Uber sales needs `order.edit` (`OrderPolicy::addUberSales`).
+
 ## Frontend
 
 ### Admin (`resources/js/Modules/Order/admin/`)
@@ -144,6 +155,9 @@ The order desk follows the design's order screens. Its styles are in `resources/
   - **All orders:** a status column, with each row's actions for its status.
   - Search, sortable headers and a "N orders, Rows" pager. On phones the rows become cards. Clicking a row opens the details panel.
 - `pages/orders/Show.tsx`: the same details panel as a page.
+- `pages/transactions/Index.tsx`: Transactions, under Cancelled orders in the sidebar. Period and category (restaurant, Uber or both) filters, an Add Uber sales button, the total with cash, card and PayPay, and a grid of order ID, date, category, the three amounts and the total. Rows open the details panel; an Uber entry shows its amounts and a note that it has no items.
+- `components/orders/UberSalesDialog.tsx`: Add Uber sales: the date, then card, PayPay and cash with a running total.
+- `components/orders/DeskGrid.tsx`: the grid, search box, period filter and pager both list pages share.
 - `components/orders/OrderDesk.tsx`: `useOrderDesk()` (the desk's state and actions) and `OrderDesk` (the details panel and every dialog). The panel shows the rounds with a Kitchen print each, and the actions for the status:
   - Pending: Take payment, Guest bill, Kitchen, Edit order (quantity steppers) and Cancel order.
   - Completed: Print receipt, Kitchen, Change payment (or mark unpaid) and Delete order.

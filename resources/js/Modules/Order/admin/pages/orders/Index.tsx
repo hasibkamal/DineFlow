@@ -1,12 +1,22 @@
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import clsx from 'clsx';
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { NavIcon } from '@/Core/Admin/components/Sidebar/NavIcon';
 import AdminLayout from '@/Core/Layouts/AdminLayout';
 import ordersRoutes from '@/routes/admin/orders';
 
+import {
+    DeskTable,
+    EmptyGrid,
+    listQuery,
+    Pager,
+    PeriodFilter,
+    SearchBox,
+    useListVisit,
+} from '../../components/orders/DeskGrid';
+import type { DeskColumn } from '../../components/orders/DeskGrid';
 import { OrderDesk, useOrderDesk } from '../../components/orders/OrderDesk';
 import type { DeskActions } from '../../components/orders/OrderDesk';
 import {
@@ -19,11 +29,11 @@ import {
     how,
     lineQty,
     linePrice,
+    nameOf,
     orderNo,
     STATUS_LABEL,
     staffName,
-    tableChip,
-    tableName,
+    chipOf,
     total,
     yen,
 } from '../../composables/orders/desk';
@@ -64,26 +74,6 @@ const EMPTY: Record<View, [string, string]> = {
     all: ['No orders', 'Try another search.'],
 };
 
-const PERIODS: Array<[string, string]> = [
-    ['today', 'Today'],
-    ['yesterday', 'Yesterday'],
-    ['7', 'Last 7 days'],
-    ['15', 'Last 15 days'],
-    ['month', 'This month'],
-    ['90', 'Last 3 months'],
-    ['180', 'Last 6 months'],
-    ['year', 'This year'],
-    ['custom', 'Choose dates'],
-];
-
-interface Column {
-    key: string;
-    label: string;
-    sort?: string;
-    num?: boolean;
-    cell: (order: Order) => React.ReactNode;
-}
-
 /** Minutes ago, kept fresh while the page is open. */
 function useNow(): number {
     const [now, setNow] = useState(() => Date.now());
@@ -107,62 +97,11 @@ export default function AdminOrdersIndex({
     const desk = useOrderDesk(orders.data);
     const actions = desk.actions;
     const now = useNow();
-    const [search, setSearch] = useState(filters.search ?? '');
-    const searchTimer = useRef<number | undefined>(undefined);
-
-    const visit = (
-        patch: Partial<Record<keyof OrderFilters | 'page', unknown>>,
-    ) => {
-        const query: Record<string, unknown> = {
-            order_status: filters.order_status ?? undefined,
-            search: filters.search || undefined,
-            period: filters.period ?? undefined,
-            from: filters.period === 'custom' ? filters.from : undefined,
-            to: filters.period === 'custom' ? filters.to : undefined,
-            staff: filters.staff ?? undefined,
-            sort_by: filters.sort_by,
-            sort_direction: filters.sort_direction,
-            per_page: orders.per_page !== 20 ? orders.per_page : undefined,
-            ...patch,
-        };
-
-        Object.keys(query).forEach((key) => {
-            if (
-                query[key] === undefined ||
-                query[key] === null ||
-                query[key] === ''
-            ) {
-                delete query[key];
-            }
-        });
-
-        router.get(ordersRoutes.index.url(), query as Record<string, string>, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-        });
-    };
-
-    const onSearch = (value: string) => {
-        setSearch(value);
-        window.clearTimeout(searchTimer.current);
-        searchTimer.current = window.setTimeout(
-            () => visit({ search: value, page: undefined }),
-            300,
-        );
-    };
-
-    const sortBy = (key: string) =>
-        visit({
-            sort_by: key,
-            sort_direction:
-                filters.sort_by === key && filters.sort_direction === 'asc'
-                    ? 'desc'
-                    : 'asc',
-            page: undefined,
-        });
-
-    const columns = columnsFor(view, now);
+    const visit = useListVisit(ordersRoutes.index.url(), {
+        ...listQuery(filters, orders.per_page),
+        order_status: filters.order_status ?? undefined,
+        staff: filters.staff ?? undefined,
+    });
     const [emptyTitle, emptyText] = EMPTY[view];
 
     return (
@@ -171,50 +110,7 @@ export default function AdminOrdersIndex({
             <div className="od transition-content mt-4 px-(--margin-x) pb-8 sm:mt-5 lg:mt-6">
                 {view === 'completed' ? (
                     <div className="fl">
-                        <div className="period">
-                            <select
-                                aria-label="Period"
-                                value={filters.period ?? '7'}
-                                onChange={(e) =>
-                                    visit({
-                                        period: e.target.value,
-                                        page: undefined,
-                                    })
-                                }
-                            >
-                                {PERIODS.map(([value, label]) => (
-                                    <option key={value} value={value}>
-                                        {label}
-                                    </option>
-                                ))}
-                            </select>
-                            {filters.period === 'custom' ? (
-                                <>
-                                    <input
-                                        type="date"
-                                        aria-label="From"
-                                        value={filters.from ?? ''}
-                                        onChange={(e) =>
-                                            visit({
-                                                from: e.target.value,
-                                                page: undefined,
-                                            })
-                                        }
-                                    />
-                                    <input
-                                        type="date"
-                                        aria-label="To"
-                                        value={filters.to ?? ''}
-                                        onChange={(e) =>
-                                            visit({
-                                                to: e.target.value,
-                                                page: undefined,
-                                            })
-                                        }
-                                    />
-                                </>
-                            ) : null}
-                        </div>
+                        <PeriodFilter filters={filters} onVisit={visit} />
                         <select
                             aria-label="Staff"
                             value={filters.staff ?? ''}
@@ -255,133 +151,42 @@ export default function AdminOrdersIndex({
                     )
                 ) : (
                     <div className={clsx('gridbox', `v-${view}`)}>
-                        <div className="gtools">
-                            <div className="find">
-                                <NavIcon name="search" className="ic" />
-                                <input
-                                    type="search"
-                                    placeholder="Table, order ID or staff"
-                                    aria-label="Search orders"
-                                    value={search}
-                                    onChange={(e) => onSearch(e.target.value)}
-                                />
-                                {search ? (
-                                    <button
-                                        type="button"
-                                        className="iconbtn"
-                                        aria-label="Clear search"
-                                        onClick={() => onSearch('')}
-                                    >
-                                        <NavIcon name="close" className="ic" />
-                                    </button>
-                                ) : null}
-                            </div>
-                        </div>
-
+                        <SearchBox
+                            initial={filters.search}
+                            placeholder="Table, order ID or staff"
+                            onSearch={(search) =>
+                                visit({ search, page: undefined })
+                            }
+                        />
                         {orders.data.length === 0 ? (
-                            <div className="none">
-                                <b>
-                                    {filters.search
+                            <EmptyGrid
+                                title={
+                                    filters.search
                                         ? 'No orders found'
-                                        : emptyTitle}
-                                </b>
-                                <span>
-                                    {filters.search
+                                        : emptyTitle
+                                }
+                                text={
+                                    filters.search
                                         ? 'Try another search.'
-                                        : emptyText}
-                                </span>
-                            </div>
+                                        : emptyText
+                                }
+                            />
                         ) : (
-                            <div className="twrap">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            {columns.map((column) => (
-                                                <th
-                                                    key={column.key}
-                                                    className={clsx(
-                                                        `k-${column.key}`,
-                                                        column.num && 'num',
-                                                    )}
-                                                >
-                                                    {column.sort ? (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                sortBy(
-                                                                    column.sort!,
-                                                                )
-                                                            }
-                                                        >
-                                                            {column.label}
-                                                            {filters.sort_by ===
-                                                            column.sort ? (
-                                                                <NavIcon
-                                                                    name={
-                                                                        filters.sort_direction ===
-                                                                        'asc'
-                                                                            ? 'up'
-                                                                            : 'down'
-                                                                    }
-                                                                    className="ic"
-                                                                />
-                                                            ) : null}
-                                                        </button>
-                                                    ) : (
-                                                        column.label
-                                                    )}
-                                                </th>
-                                            ))}
-                                            <th>
-                                                <span className="sr-only">
-                                                    Actions
-                                                </span>
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {orders.data.map((order) => (
-                                            <tr
-                                                key={order.id}
-                                                className="click"
-                                                onClick={() =>
-                                                    actions.open(order)
-                                                }
-                                            >
-                                                {columns.map((column) => (
-                                                    <td
-                                                        key={column.key}
-                                                        data-l={column.label}
-                                                        className={clsx(
-                                                            `k-${column.key}`,
-                                                            column.key ===
-                                                                'table' &&
-                                                                'main',
-                                                            column.num && 'num',
-                                                        )}
-                                                    >
-                                                        {column.cell(order)}
-                                                    </td>
-                                                ))}
-                                                <td
-                                                    className="acts"
-                                                    onClick={(e) =>
-                                                        e.stopPropagation()
-                                                    }
-                                                >
-                                                    <RowActions
-                                                        order={order}
-                                                        actions={actions}
-                                                    />
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                            <DeskTable
+                                rows={orders.data}
+                                columns={columnsFor(view, now)}
+                                filters={filters}
+                                onVisit={visit}
+                                onOpen={actions.open}
+                                actions={(order) => (
+                                    <RowActions
+                                        order={order}
+                                        actions={actions}
+                                    />
+                                )}
+                            />
                         )}
-
-                        <Pager orders={orders} onVisit={visit} />
+                        <Pager page={orders} onVisit={visit} />
                     </div>
                 )}
             </div>
@@ -411,36 +216,37 @@ function TableCell({ order }: { order: Order }) {
     return (
         <span className="rowlink">
             <span className={clsx('tno', status !== 'pending' && 'q')}>
-                {tableChip(order.table_number)}
+                {chipOf(order)}
             </span>
             <span>
-                {tableName(order.table_number)}
+                {nameOf(order)}
                 {flag}
             </span>
         </span>
     );
 }
 
-function columnsFor(view: View, now: number): Column[] {
-    const table: Column = {
+function columnsFor(view: View, now: number): DeskColumn[] {
+    const table: DeskColumn = {
         key: 'table',
         label: 'Table',
         sort: 'table_number',
+        main: true,
         cell: (order) => <TableCell order={order} />,
     };
-    const no: Column = {
+    const no: DeskColumn = {
         key: 'no',
         label: 'Order ID',
         sort: 'tracking_number',
         cell: (order) => orderNo(order),
     };
-    const staffCol: Column = {
+    const staffCol: DeskColumn = {
         key: 'staff',
         label: 'Staff',
         sort: 'user_id',
         cell: (order) => staffName(order),
     };
-    const amount = (bold: boolean): Column => ({
+    const amount = (bold: boolean): DeskColumn => ({
         key: 'amount',
         label: 'Amount',
         sort: 'total_amount',
@@ -448,7 +254,7 @@ function columnsFor(view: View, now: number): Column[] {
         cell: (order) =>
             bold ? <b>{yen(total(order))}</b> : yen(total(order)),
     });
-    const ordered: Column = {
+    const ordered: DeskColumn = {
         key: 'at',
         label: 'Order date',
         sort: 'order_date',
@@ -626,71 +432,6 @@ function RowActions({
     );
 }
 
-function Pager({
-    orders,
-    onVisit,
-}: {
-    orders: OrderPaginated;
-    onVisit: (patch: Record<string, unknown>) => void;
-}) {
-    if (orders.total === 0) {
-        return null;
-    }
-
-    return (
-        <div className="pager">
-            <span>
-                {orders.total} {orders.total === 1 ? 'order' : 'orders'}
-            </span>
-            <label>
-                Rows
-                <select
-                    value={orders.per_page}
-                    onChange={(e) =>
-                        onVisit({
-                            per_page: Number(e.target.value),
-                            page: undefined,
-                        })
-                    }
-                >
-                    {[20, 50, 100].map((size) => (
-                        <option key={size} value={size}>
-                            {size}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            {orders.last_page > 1 ? (
-                <span className="pgs">
-                    <button
-                        type="button"
-                        className="iconbtn"
-                        aria-label="Previous page"
-                        disabled={orders.current_page <= 1}
-                        onClick={() =>
-                            onVisit({ page: orders.current_page - 1 })
-                        }
-                    >
-                        <NavIcon name="back" className="ic" />
-                    </button>
-                    {orders.current_page} / {orders.last_page}
-                    <button
-                        type="button"
-                        className="iconbtn flip"
-                        aria-label="Next page"
-                        disabled={orders.current_page >= orders.last_page}
-                        onClick={() =>
-                            onVisit({ page: orders.current_page + 1 })
-                        }
-                    >
-                        <NavIcon name="back" className="ic" />
-                    </button>
-                </span>
-            ) : null}
-        </div>
-    );
-}
-
 /* ---------- cancel requests ---------- */
 
 function RequestCard({
@@ -705,7 +446,7 @@ function RequestCard({
     return (
         <article className="kt req">
             <header>
-                <b>{tableName(order.table_number)}</b>
+                <b>{nameOf(order)}</b>
                 <span>{ago(order.updated_at, now)}</span>
             </header>
             <p>

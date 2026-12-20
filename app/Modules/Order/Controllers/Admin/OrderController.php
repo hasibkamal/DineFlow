@@ -5,6 +5,7 @@ namespace App\Modules\Order\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Modules\Order\DTOs\OrderDTO;
 use App\Modules\Order\Enums\CancelReason;
+use App\Modules\Order\Enums\ListPeriod;
 use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Enums\PaymentMethod;
 use App\Modules\Order\Enums\PaymentStatus;
@@ -47,7 +48,7 @@ class OrderController extends Controller
         $sortBy = $request->query('sort_by', $defaultSort);
         $sortDirection = $request->query('sort_direction', $defaultDirection);
         $period = $request->query('period', $orderStatus === OrderStatus::Completed->value ? '7' : null);
-        [$from, $to] = $this->periodRange($period, $this->dateQuery($request, 'from'), $this->dateQuery($request, 'to'));
+        [$from, $to] = ListPeriod::rangeOf($period, $request->query('from'), $request->query('to'));
         $staffId = $request->integer('staff') ?: null;
 
         $orders = $this->repository->paginate(
@@ -208,37 +209,6 @@ class OrderController extends Controller
         $this->service->updateQuantities($order, $request->quantities());
 
         return back()->with('success', 'Order updated');
-    }
-
-    /**
-     * The dates a list period covers, as Y-m-d: today, yesterday, the last 7, 15, 90 or
-     * 180 days, this month, this year, or custom (the given from and to). No period: all dates.
-     *
-     * @return array{0: ?string, 1: ?string}
-     */
-    private function periodRange(?string $period, ?string $from, ?string $to): array
-    {
-        $today = today();
-
-        return match ($period) {
-            'today' => [$today->toDateString(), $today->toDateString()],
-            'yesterday' => [$today->copy()->subDay()->toDateString(), $today->copy()->subDay()->toDateString()],
-            '7', '15', '90', '180' => [$today->copy()->subDays((int) $period - 1)->toDateString(), $today->toDateString()],
-            'month' => [$today->copy()->startOfMonth()->toDateString(), $today->toDateString()],
-            'year' => [$today->copy()->startOfYear()->toDateString(), $today->toDateString()],
-            'custom' => [$from, $to],
-            default => [null, null],
-        };
-    }
-
-    /**
-     * A Y-m-d date from the query string, or null when missing or malformed.
-     */
-    private function dateQuery(Request $request, string $key): ?string
-    {
-        $value = $request->query($key);
-
-        return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? $value : null;
     }
 
     /**

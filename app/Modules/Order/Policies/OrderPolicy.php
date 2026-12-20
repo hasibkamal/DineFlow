@@ -51,4 +51,12 @@ class OrderPolicy
     {
         return $user->can(OrderPermission::OrderEdit->value);
     }
+
+    /**
+     * Enter a day's Uber sales on the transactions page.
+     */
+    public function addUberSales(User $user): bool
+    {
+        return $user->can(OrderPermission::OrderEdit->value);
+    }
 }

@@ -125,3 +125,24 @@ export interface OrderFormData {
     cash_amount: string;
     paypay_amount: string;
 }
+
+/** Restaurant (dine-in and take-out) or Uber; no channel lists both. */
+export type TransactionChannel = 'restaurant' | 'uber';
+
+export interface TransactionFilters {
+    search?: string | null;
+    period?: string | null;
+    from?: string | null;
+    to?: string | null;
+    channel?: TransactionChannel | null;
+    sort_by?: string;
+    sort_direction?: 'asc' | 'desc';
+}
+
+/** Sales over the transactions filter: the total and the amount per payment method. */
+export interface TransactionTotals {
+    total: number;
+    cash: number;
+    card: number;
+    paypay: number;
+}

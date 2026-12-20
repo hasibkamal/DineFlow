@@ -6,7 +6,7 @@ import { BackLink } from '@/Core/Admin/components/Form';
 import AdminLayout from '@/Core/Layouts/AdminLayout';
 
 import { OrderDesk, useOrderDesk } from '../../components/orders/OrderDesk';
-import { orderNo, tableName } from '../../composables/orders/desk';
+import { nameOf, orderNo } from '../../composables/orders/desk';
 import type {
     Order,
     OrderOptions,
@@ -37,9 +37,7 @@ export default function AdminOrdersShow({
 
     return (
         <>
-            <Head
-                title={`${tableName(order.table_number)}, ${orderNo(order)}`}
-            />
+            <Head title={`${nameOf(order)}, ${orderNo(order)}`} />
             <div className="transition-content mt-4 px-(--margin-x) pb-8 sm:mt-5 lg:mt-6">
                 <BackLink
                     href={`/admin/orders?order_status=${list.status}`}

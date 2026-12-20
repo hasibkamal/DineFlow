@@ -523,3 +523,119 @@ test('deleting from a filtered list returns to that list', function () {
         ->delete(route('admin.orders.destroy', $order))
         ->assertRedirect($list);
 });
+
+test('adding Uber sales stores a completed, paid Uber order for that day', function () {
+    $manager = orderManager();
+
+    $this->actingAs($manager)
+        ->post(route('admin.transactions.uber.store'), [
+            'date' => now()->subDay()->toDateString(),
+            'card' => 12000,
+            'paypay' => 3000,
+            'cash' => null,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $order = Order::query()->where('order_type', 'uber')->sole();
+
+    expect($order->tracking_number)->toStartWith('ORD-')
+        ->and($order->table_number)->toBeNull()
+        ->and($order->user_id)->toBe($manager->id)
+        ->and($order->order_status)->toBe(OrderStatus::Completed)
+        ->and($order->payment_status)->toBe(PaymentStatus::Paid)
+        ->and((int) $order->total_amount)->toBe(15000)
+        ->and((int) $order->paid_amount)->toBe(15000)
+        ->and((int) $order->card_amount)->toBe(12000)
+        ->and((int) $order->paypay_amount)->toBe(3000)
+        ->and((int) $order->cash_amount)->toBe(0)
+        ->and($order->payment_method)->toBe('mixed')
+        ->and($order->paid_at->toDateTimeString())->toBe(now()->subDay()->setTime(21, 0)->toDateTimeString())
+        ->and($order->order_date->equalTo($order->paid_at))->toBeTrue()
+        ->and($order->items()->count())->toBe(0);
+});
+
+test('Uber sales need a past or present date and at least one amount', function (array $input, string $field) {
+    $this->actingAs(orderManager())
+        ->post(route('admin.transactions.uber.store'), $input)
+        ->assertSessionHasErrors($field);
+
+    expect(Order::query()->count())->toBe(0);
+})->with([
+    'no amount' => [['date' => '2026-01-01', 'card' => 0, 'paypay' => null, 'cash' => ''], 'card'],
+    'future date' => [['date' => '2999-01-01', 'cash' => 1000], 'date'],
+    'missing date' => [['cash' => 1000], 'date'],
+    'negative amount' => [['date' => '2026-01-01', 'cash' => -5], 'cash'],
+]);
+
+test('viewers can list transactions but cannot add Uber sales', function () {
+    $this->actingAs(orderViewer())
+        ->get(route('admin.transactions.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Order/Admin/transactions/Index', false)
+            ->where('canAddUberSales', false));
+
+    $this->actingAs(orderViewer())
+        ->post(route('admin.transactions.uber.store'), ['date' => now()->toDateString(), 'cash' => 1000])
+        ->assertForbidden();
+});
+
+test('transactions list completed orders in the period with totals per payment method', function () {
+    $restaurant = Order::factory()->status(OrderStatus::Completed)->create([
+        'order_type' => 'restaurant', 'total_amount' => 4000, 'cash_amount' => 1000, 'card_amount' => 3000, 'paid_at' => now(),
+    ]);
+    $uber = Order::factory()->status(OrderStatus::Completed)->create([
+        'order_type' => 'uber', 'table_number' => null, 'total_amount' => 9000, 'paypay_amount' => 9000, 'paid_at' => now()->subDay(),
+    ]);
+    Order::factory()->status(OrderStatus::Completed)->create(['total_amount' => 500, 'paid_at' => now()->subDays(30)]);
+    Order::factory()->status(OrderStatus::Pending)->create(['total_amount' => 700]);
+
+    $this->actingAs(orderViewer())
+        ->get(route('admin.transactions.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('filters.period', '7')
+            ->has('transactions.data', 2)
+            ->where('transactions.data.0.id', $restaurant->id)
+            ->where('transactions.data.1.id', $uber->id)
+            ->where('totals', ['total' => 13000, 'cash' => 1000, 'card' => 3000, 'paypay' => 9000]));
+
+    $this->actingAs(orderViewer())
+        ->get(route('admin.transactions.index', ['channel' => 'uber']))
+        ->assertInertia(fn ($page) => $page
+            ->has('transactions.data', 1)
+            ->where('transactions.data.0.id', $uber->id)
+            ->where('totals.total', 9000));
+
+    $this->actingAs(orderViewer())
+        ->get(route('admin.transactions.index', ['channel' => 'restaurant', 'period' => '90']))
+        ->assertInertia(fn ($page) => $page->has('transactions.data', 2)->where('totals.total', 4500));
+});
+
+test('transactions can be searched by order ID and sorted, and the search leaves the totals alone', function () {
+    $small = Order::factory()->status(OrderStatus::Completed)->create(['tracking_number' => 'ORD-111', 'total_amount' => 100, 'paid_at' => now()]);
+    $large = Order::factory()->status(OrderStatus::Completed)->create(['tracking_number' => 'ORD-222', 'total_amount' => 900, 'paid_at' => now()]);
+
+    $this->actingAs(orderViewer())
+        ->get(route('admin.transactions.index', ['search' => '222']))
+        ->assertInertia(fn ($page) => $page
+            ->has('transactions.data', 1)
+            ->where('transactions.data.0.id', $large->id)
+            ->where('totals.total', 1000));
+
+    $this->actingAs(orderViewer())
+        ->get(route('admin.transactions.index', ['sort_by' => 'total_amount', 'sort_direction' => 'asc']))
+        ->assertInertia(fn ($page) => $page->where('transactions.data.0.id', $small->id));
+});
+
+test('Uber sales show among the completed orders', function () {
+    $this->actingAs(orderManager())
+        ->post(route('admin.transactions.uber.store'), ['date' => now()->toDateString(), 'cash' => 2500]);
+
+    $this->actingAs(orderManager())
+        ->get(route('admin.orders.index', ['order_status' => 'completed']))
+        ->assertInertia(fn ($page) => $page
+            ->has('orders.data', 1)
+            ->where('orders.data.0.order_type', 'uber')
+            ->where('orders.data.0.payment_method', 'cash'));
+});

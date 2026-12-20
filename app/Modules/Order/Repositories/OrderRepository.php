@@ -4,6 +4,7 @@ namespace App\Modules\Order\Repositories;
 
 use App\Models\User;
 use App\Modules\Order\Enums\OrderStatus;
+use App\Modules\Order\Enums\OrderType;
 use App\Modules\Order\Models\Order;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -51,6 +52,79 @@ class OrderRepository
             ->orderBy('id', $sortDirection)
             ->paginate($perPage)
             ->withQueryString();
+    }
+
+    /**
+     * Columns the transactions list may be sorted by; anything else falls back to `paid_at`.
+     */
+    public const TRANSACTION_SORTABLE_COLUMNS = [
+        'tracking_number', 'paid_at', 'order_type', 'cash_amount', 'card_amount', 'paypay_amount', 'total_amount',
+    ];
+
+    /**
+     * The transactions list: completed orders paid in the period, restaurant (dine-in and
+     * take-out), Uber or both, searchable by order ID.
+     */
+    public function transactions(
+        int $perPage = 20,
+        string $sortBy = 'paid_at',
+        string $sortDirection = 'desc',
+        ?string $search = null,
+        ?string $from = null,
+        ?string $to = null,
+        ?string $channel = null,
+    ): LengthAwarePaginator {
+        $sortBy = in_array($sortBy, self::TRANSACTION_SORTABLE_COLUMNS, true) ? $sortBy : 'paid_at';
+        $sortDirection = strtolower($sortDirection) === 'asc' ? 'asc' : 'desc';
+
+        return $this->transactionQuery($from, $to, $channel)
+            ->when($search, fn (Builder $query, string $search) => $query->where('tracking_number', 'like', "%{$search}%"))
+            ->with($this->detailRelations())
+            ->when($sortBy === 'paid_at', fn (Builder $query) => $query->orderBy(DB::raw('COALESCE(paid_at, order_date)'), $sortDirection))
+            ->unless($sortBy === 'paid_at', fn (Builder $query) => $query->orderBy($sortBy, $sortDirection))
+            ->orderBy('id', $sortDirection)
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    /**
+     * Sales over the transactions filter (search aside): the total and the amount per payment method.
+     *
+     * @return array{total: int, cash: int, card: int, paypay: int}
+     */
+    public function transactionTotals(?string $from = null, ?string $to = null, ?string $channel = null): array
+    {
+        $sums = $this->transactionQuery($from, $to, $channel)
+            ->selectRaw('COALESCE(SUM(total_amount), 0) as total, COALESCE(SUM(cash_amount), 0) as cash')
+            ->selectRaw('COALESCE(SUM(card_amount), 0) as card, COALESCE(SUM(paypay_amount), 0) as paypay')
+            ->toBase()
+            ->first();
+
+        return [
+            'total' => (int) round((float) $sums->total),
+            'cash' => (int) round((float) $sums->cash),
+            'card' => (int) round((float) $sums->card),
+            'paypay' => (int) round((float) $sums->paypay),
+        ];
+    }
+
+    /**
+     * Completed orders paid (or, for orders completed before payments were recorded, ordered) in the period.
+     * The channel is `uber`, `restaurant` (everything else) or null for both.
+     */
+    private function transactionQuery(?string $from, ?string $to, ?string $channel): Builder
+    {
+        $date = DB::raw('COALESCE(paid_at, order_date)');
+
+        return Order::query()
+            ->withoutArchived()
+            ->where('order_status', OrderStatus::Completed->value)
+            ->when($from, fn (Builder $query) => $query->where($date, '>=', Carbon::parse($from)->startOfDay()))
+            ->when($to, fn (Builder $query) => $query->where($date, '<=', Carbon::parse($to)->endOfDay()))
+            ->when($channel === OrderType::Uber->value, fn (Builder $query) => $query->where('order_type', OrderType::Uber->value))
+            ->when($channel === OrderType::Restaurant->value, fn (Builder $query) => $query->where(
+                fn (Builder $query) => $query->where('order_type', '!=', OrderType::Uber->value)->orWhereNull('order_type'),
+            ));
     }
 
     /**

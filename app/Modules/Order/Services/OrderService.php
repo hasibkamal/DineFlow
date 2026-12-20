@@ -5,12 +5,14 @@ namespace App\Modules\Order\Services;
 use App\Models\User;
 use App\Modules\Order\DTOs\OrderDTO;
 use App\Modules\Order\Enums\OrderStatus;
+use App\Modules\Order\Enums\OrderType;
 use App\Modules\Order\Enums\PaymentMethod;
 use App\Modules\Order\Enums\PaymentStatus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderRound;
 use App\Modules\Order\Repositories\OrderRepository;
 use App\Modules\Product\Models\Product;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class OrderService
@@ -36,7 +38,7 @@ class OrderService
             $order = $this->repository->findOpenForTable($tableNumber) ?? Order::create([
                 'user_id' => $staff->id,
                 'table_number' => $tableNumber,
-                'order_type' => $tableNumber === self::TAKEOUT_TABLE ? 'takeout' : 'restaurant',
+                'order_type' => $tableNumber === self::TAKEOUT_TABLE ? OrderType::Takeout->value : OrderType::Restaurant->value,
                 'order_status' => OrderStatus::Pending,
             ]);
 
@@ -132,15 +134,13 @@ class OrderService
      */
     public function takePayment(Order $order, array $amounts): Order
     {
-        $used = array_keys(array_filter($amounts, fn (int $amount): bool => $amount > 0));
-
-        DB::transaction(function () use ($order, $amounts, $used): void {
+        DB::transaction(function () use ($order, $amounts): void {
             $this->repository->update($order, [
                 'cash_amount' => $amounts['cash'],
                 'card_amount' => $amounts['card'],
                 'paypay_amount' => $amounts['paypay'],
                 'paid_amount' => array_sum($amounts),
-                'payment_method' => count($used) > 1 ? PaymentMethod::Mixed->value : ($used[0] ?? PaymentMethod::Cash->value),
+                'payment_method' => $this->paymentMethodFor($amounts),
                 'payment_status' => PaymentStatus::Paid,
                 'order_status' => OrderStatus::Completed,
                 'cancel_reason' => null,
@@ -220,5 +220,45 @@ class OrderService
         });
 
         return $order->refresh();
+    }
+
+    /**
+     * Record a day's Uber sales: a completed, paid order without table or items, stamped at
+     * 21:00 on that day, with the amount per payment method.
+     *
+     * @param  array{cash: int, card: int, paypay: int}  $amounts
+     */
+    public function addUberSales(string $date, array $amounts, User $staff): Order
+    {
+        $at = Carbon::parse($date)->setTime(21, 0);
+        $total = array_sum($amounts);
+
+        return Order::create([
+            'user_id' => $staff->id,
+            'order_type' => OrderType::Uber->value,
+            'table_number' => null,
+            'total_amount' => $total,
+            'paid_amount' => $total,
+            'cash_amount' => $amounts['cash'],
+            'card_amount' => $amounts['card'],
+            'paypay_amount' => $amounts['paypay'],
+            'payment_method' => $this->paymentMethodFor($amounts),
+            'payment_status' => PaymentStatus::Paid,
+            'order_status' => OrderStatus::Completed,
+            'order_date' => $at,
+            'paid_at' => $at,
+        ]);
+    }
+
+    /**
+     * The single method used, or mixed for more than one.
+     *
+     * @param  array{cash: int, card: int, paypay: int}  $amounts
+     */
+    private function paymentMethodFor(array $amounts): string
+    {
+        $used = array_keys(array_filter($amounts, fn (int $amount): bool => $amount > 0));
+
+        return count($used) > 1 ? PaymentMethod::Mixed->value : ($used[0] ?? PaymentMethod::Cash->value);
     }
 }

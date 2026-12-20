@@ -8,7 +8,9 @@ import {
     clock,
     deskStatus,
     fDate,
-    how,
+    isUber,
+    METHODS,
+    payOf,
     kitchenSlip,
     lineQty,
     linePrice,
@@ -16,7 +18,7 @@ import {
     roundsOf,
     STATUS_LABEL,
     staffName,
-    tableName,
+    nameOf,
     total,
     yen,
 } from '../../composables/orders/desk';
@@ -227,6 +229,8 @@ function PanelBody({
 
     const status = deskStatus(order);
     const groups = roundsOf(order);
+    const uber = isUber(order);
+    const pay = payOf(order);
     const changed = Object.keys(qty).length > 0;
     const shown = (id: number, fallback: number) => qty[id] ?? fallback;
     const editTotal = (order.items ?? []).reduce(
@@ -260,7 +264,7 @@ function PanelBody({
         <>
             <header>
                 <div>
-                    <h2>{tableName(order.table_number)}</h2>
+                    <h2>{nameOf(order)}</h2>
                     <p>{orderNo(order)}</p>
                 </div>
                 <span className={`st s-${status}`}>{STATUS_LABEL[status]}</span>
@@ -308,11 +312,19 @@ function PanelBody({
                             <dd>
                                 {fDate(order.paid_at ?? order.order_date)}{' '}
                                 {clock(order.paid_at ?? order.order_date)}
-                                <br />
-                                <small>{how(order)}</small>
                             </dd>
                         </div>
                     ) : null}
+                    {status === 'completed' && pay
+                        ? METHODS.filter(([key]) => pay[key]).map(
+                              ([key, label]) => (
+                                  <div key={key}>
+                                      <dt>{label}</dt>
+                                      <dd>{yen(pay[key])}</dd>
+                                  </div>
+                              ),
+                          )
+                        : null}
                     {status === 'cancelled' ? (
                         <div>
                             <dt>Cancelled</dt>
@@ -418,6 +430,11 @@ function PanelBody({
                         </ul>
                     </section>
                 ))}
+                {uber ? (
+                    <p className="hint">
+                        Uber sales are entered as a daily total, without items
+                    </p>
+                ) : null}
             </div>
 
             <footer>
@@ -506,14 +523,16 @@ function PanelBody({
                             Print receipt
                         </button>
                         <div className="two">
-                            <button
-                                type="button"
-                                className="btn line"
-                                onClick={() => actions.kitchen(order)}
-                            >
-                                <NavIcon name="printer" className="ic" />
-                                Kitchen
-                            </button>
+                            {uber ? null : (
+                                <button
+                                    type="button"
+                                    className="btn line"
+                                    onClick={() => actions.kitchen(order)}
+                                >
+                                    <NavIcon name="printer" className="ic" />
+                                    Kitchen
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 className="btn line"
@@ -521,15 +540,15 @@ function PanelBody({
                             >
                                 Change payment
                             </button>
+                            <button
+                                type="button"
+                                className="btn line red"
+                                onClick={() => actions.remove(order)}
+                            >
+                                <NavIcon name="trash" className="ic" />
+                                Delete order
+                            </button>
                         </div>
-                        <button
-                            type="button"
-                            className="btn line red wide"
-                            onClick={() => actions.remove(order)}
-                        >
-                            <NavIcon name="trash" className="ic" />
-                            Delete order
-                        </button>
                     </>
                 ) : null}
 

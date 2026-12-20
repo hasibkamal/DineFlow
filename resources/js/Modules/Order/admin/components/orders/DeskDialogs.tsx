@@ -12,7 +12,7 @@ import {
     METHODS,
     orderNo,
     payOf,
-    tableName,
+    nameOf,
     total,
     yen,
 } from '../../composables/orders/desk';
@@ -170,11 +170,7 @@ function PrintFlow({ job, onClose }: { job: PrintJob; onClose: () => void }) {
         <DeskDialog
             open
             onClose={onClose}
-            title={
-                step === 'ready'
-                    ? title
-                    : `${tableName(slip.table)}, ${slip.no}`
-            }
+            title={step === 'ready' ? title : `${slip.tname}, ${slip.no}`}
             sub={step === 'ready' ? sub : undefined}
             className={clsx('flow', `f-${step}`)}
         >
@@ -416,7 +412,7 @@ function PayForm({
             open
             onClose={onClose}
             title={job.edit ? 'Change payment' : 'Take payment'}
-            sub={`${tableName(order.table_number)}, ${orderNo(order)}`}
+            sub={`${nameOf(order)}, ${orderNo(order)}`}
         >
             <p className="huge c">{yen(due)}</p>
             <div className="pm">
@@ -607,7 +603,7 @@ function CancelForm({
             open
             onClose={onClose}
             title="Cancel the whole order?"
-            sub={`${tableName(order.table_number)} · ${yen(total(order))}`}
+            sub={`${nameOf(order)} · ${yen(total(order))}`}
         >
             <h3>Reason</h3>
             <div className="chips">

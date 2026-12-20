@@ -89,9 +89,23 @@ export const ago = (value: string | null | undefined, now = Date.now()) => {
 export const tableName = (table: string | null | undefined): string =>
     !table || table === TAKEOUT ? 'Takeout' : `Table ${table}`;
 
-/** The short label in the table chip: 2, 4A or TO. */
-export const tableChip = (table: string | null | undefined): string =>
-    !table || table === TAKEOUT ? 'TO' : table;
+/** A day's Uber sales, entered on the transactions page: no table and no items. */
+export const isUber = (order: Order): boolean => order.order_type === 'uber';
+
+/** Table 2, Takeout or Uber. */
+export const nameOf = (order: Order): string =>
+    isUber(order) ? 'Uber' : tableName(order.table_number);
+
+/** The short label in the table chip: 2, 4A, TO or UB. */
+export const chipOf = (order: Order): string => {
+    if (isUber(order)) {
+        return 'UB';
+    }
+
+    return !order.table_number || order.table_number === TAKEOUT
+        ? 'TO'
+        : order.table_number;
+};
 
 export const orderNo = (order: Order): string =>
     order.tracking_number ?? `#${order.id}`;
@@ -245,7 +259,7 @@ const base = (order: Order) => ({
     order,
     no: orderNo(order),
     table: order.table_number,
-    tname: tableName(order.table_number),
+    tname: nameOf(order),
     staff: staffName(order),
 });
 
@@ -276,11 +290,16 @@ export const billSlip = (
     pay: Pay | null = payOf(order),
 ): Slip => {
     const rate =
-        order.table_number === TAKEOUT || order.order_type === 'takeout'
+        isUber(order) ||
+        order.table_number === TAKEOUT ||
+        order.order_type === 'takeout'
             ? TAX_TAKE
             : TAX_DINE;
     const lines = merge(order.items ?? []).map((line) => ({ ...line, rate }));
-    const amount = lines.reduce((sum, l) => sum + l.qty * l.price, 0);
+    const amount =
+        lines.length > 0
+            ? lines.reduce((sum, l) => sum + l.qty * l.price, 0)
+            : total(order);
 
     return {
         ...base(order),

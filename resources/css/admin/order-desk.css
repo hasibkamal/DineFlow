@@ -316,3 +316,21 @@
     .od-print-root .ticket.w80 { width: 72mm; }
     .od-print-root .ticket.w58 { width: 48mm; }
 }
+
+/* ---------- transactions ---------- */
+.od .push { margin-left: auto; }
+.od .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.od .tot { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-bottom: 14px; }
+.od .tot dt { font-size: 14px; color: var(--soft); }
+.od .tot dd { margin: 0; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.od .nil { color: #9aa6b2; }
+.od .v-tx td.k-no { white-space: nowrap; }
+
+@media (max-width: 699px) {
+    .od .fl .push { margin-left: 0; }
+    .od .fl > .btn.push { width: 100%; }
+    .od .tot { gap: 10px 28px; }
+    .od .tot .t { width: 100%; }
+    .od .tot .t dd { font-size: 28px; }
+    .od .tot dd { font-size: 18px; }
+}

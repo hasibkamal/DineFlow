@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Order\Controllers\Admin\OrderController;
+use App\Modules\Order\Controllers\Admin\TransactionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified', 'check'])->group(function () {
@@ -24,5 +25,18 @@ Route::middleware(['web', 'auth', 'verified', 'check'])->group(function () {
             Route::post('/cancel', 'cancel')->name('cancel');
             Route::post('/decline-cancel', 'declineCancelRequest')->name('decline-cancel');
             Route::put('/items', 'updateItems')->name('items.update');
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Transactions
+    |--------------------------------------------------------------------------
+    */
+    Route::controller(TransactionController::class)
+        ->prefix('admin/transactions')
+        ->name('admin.transactions.')
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/uber', 'storeUberSales')->name('uber.store');
         });
 });
