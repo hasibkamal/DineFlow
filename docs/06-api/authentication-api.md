@@ -47,11 +47,10 @@ Base: `/api/` (no version prefix). All endpoints are read-only.
 | Products | `GET /api/products`, `GET /api/products/{product}` | `auth:sanctum` |
 | Product Categories | `GET /api/product-categories` | public (`api` only — used for admin/frontend dropdowns) |
 | Users | `GET /api/users`, `GET /api/users/{user}` | `auth:sanctum` |
-| CMS Sliders | `GET /api/cms/sliders`, `GET /api/cms/sliders/{slider}` | `auth:sanctum` |
 | CMS Configurations | `GET /api/cms/configurations`, `GET /api/cms/configurations/{configuration}` | `auth:sanctum` |
 | Notification channels | `GET /api/notifications/channels` | `auth:sanctum` |
 
-Dashboard has no API routes. Route names follow `api.{resource}.{action}`. Responses go through `Api/{Resource}` Eloquent API Resources.
+Dashboard and Order have no API routes. Route names follow `api.{resource}.{action}`. Responses go through `Api/{Resource}` Eloquent API Resources.
 
 ---
 

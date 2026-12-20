@@ -32,15 +32,16 @@ Only core roles exist. The `Role` model (`app/Modules/Auth/Models/Role.php`) ext
 
 ## Permissions
 
-Each module defines `app/Modules/{Module}/Enums/{Module}Permission.php` using `module.action` (or `module.sub-resource.action`) values. Case names are prefixed with the resource (`ProductCreate`, `SliderEdit`). `web.*` permissions gate storefront features.
+Each module defines `app/Modules/{Module}/Enums/{Module}Permission.php` using `module.action` (or `module.sub-resource.action`) values. Case names are prefixed with the resource (`ProductCreate`, `TableEdit`). `web.*` permissions gate the self-service profile pages.
 
 | Module | Permissions |
 |--------|-------------|
 | Auth (`AuthPermission`) | `role.{view,create,edit,delete}`, `permission.{view,create,edit,delete}` |
-| CMS (`CmsPermission`) | `cms.slider.{view,create,edit,delete}`, `cms.configuration.{view,create,edit,delete}`, `cms.error-log.view` |
+| CMS (`CmsPermission`) | `cms.table.{view,create,edit,delete}`, `cms.configuration.{view,create,edit,delete}` |
 | Dashboard (`DashboardPermission`) | `dashboard.core.view` |
 | Notification (`NotificationPermission`) | `notification.{view,send}` |
-| Product (`ProductPermission`) | `product.{view,create,edit,delete,publish,view-all}`, `product.category.{view,create,edit,delete,view-all}` |
+| Order (`OrderPermission`) | `order.{view,edit,delete}` |
+| Product (`ProductPermission`) | `product.{view,create,edit,delete,view-all}`, `product.category.{view,create,edit,delete,view-all}` |
 | User (`UserPermission`) | `user.{view,create,edit,delete,activate,deactivate,suspend,view-all,security}`, `user.profile.edit`, `web.user.profile.{view,edit}` |
 
 ## Data Scoping
@@ -54,7 +55,7 @@ Only `UserProfilePolicy` scopes by user type:
 | Vendor | Users with the same `profile.vendor_id` |
 | Customer | None |
 
-In practice only core users hold `user.*` permissions, so only they reach this scope. The other policies (Product, Category, CMS, Dashboard, Notification, Role, Permission) check permissions only. The Dashboard policy also requires a core user.
+In practice only core users hold `user.*` permissions, so only they reach this scope. The other policies (Product, Category, CMS, Order, Dashboard, Notification, Role, Permission) check permissions only. The Dashboard policy also requires a core user, and `OrderPolicy::create`, which gates the staff ordering screen, allows any core user without a permission.
 
 ## Role → Permission Assignment
 

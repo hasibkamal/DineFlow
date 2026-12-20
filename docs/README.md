@@ -1,54 +1,77 @@
-# Website Documentation
+# DineFlow Documentation
 
-Industrial product catalog with an admin panel and a public storefront, built on Laravel 13 with a modular monolith architecture. Products, consultations and services carry no price.
+DineFlow is a restaurant point-of-sale system. It has two parts:
+
+- **The staff ordering screen** (`/tables`, `/orders`, `/settings`): a full-screen app for phones and tablets. Staff pick a table, add menu items and send each round to the kitchen.
+- **The admin panel** (`/admin/...`): orders and payments, the menu, tables, users, sales and access control.
+
+The app is a Laravel 13 modular monolith with an Inertia v3 + React 19 frontend. Prices are in yen, tax included, stored as whole numbers.
+
+For setup and everyday commands, see the [project README](../README.md).
 
 ## Stack
 
 - PHP 8.4 / Laravel 13
 - Inertia.js v3 + React 19 (TypeScript)
 - Laravel Fortify + Sanctum
-- Spatie Permission v7
+- Spatie Permission
 - Laravel Wayfinder
 - Tailwind CSS v4
-- Maatwebsite Excel (catalog seeding), mPDF, Chart.js
+- Maatwebsite Excel (seed imports), mPDF
 - Pest v4
 
 ## Sections
 
 | Folder | Contents |
 |--------|----------|
-| [01-architecture](01-architecture/system-architecture.md) | System architecture overview |
+| [01-architecture](01-architecture/system-architecture.md) | System architecture, request flow, frontend layout |
 | [02-database](02-database/migration_macro.md) | Migration macro (`defaultFields()`) |
 | [03-standards](03-standards/) | Coding standards and folder structure |
-| [04-core](04-core/) | Authentication, account-status check, roles/permissions and data scoping |
-| [05-modules](05-modules/) | Business module documentation |
+| [04-core](04-core/) | Authentication, account-status check, roles, permissions and data scoping |
+| [05-modules](05-modules/) | One page per business module |
 | [06-api](06-api/authentication-api.md) | API reference |
-| [07-docker](07-docker/DOCKER_README.md) | Dockerized local/production environment |
+| [07-docker](07-docker/DOCKER_README.md) | Dockerized local and production environment |
 
 ## Modules
 
 | Module | Description |
 |--------|-------------|
-| [Authentication](05-modules/authentication.md) | Fortify wiring, customer-only self-registration, core roles, permissions, role assignment, profile/security pages |
-| [CMS](05-modules/cms.md) | Sliders, testimonials, site configuration, homepage, about/contact pages, error logs, cart UI |
-| [Dashboard](05-modules/dashboard.md) | Product-based admin dashboard for core users |
+| [Authentication](05-modules/authentication.md) | Fortify wiring, core roles, permissions, role assignment, admin profile and security pages |
+| [CMS](05-modules/cms.md) | Restaurant tables, restaurant settings (`Configuration`), and the staff tables and settings screens |
+| [Dashboard](05-modules/dashboard.md) | The admin sales dashboard |
 | Notification | Email notifications (verification, welcome, password reset) and an admin test page at `/admin/notifications`, hidden from the sidebar; no separate doc |
-| [Product](05-modules/product.md) | Products (one image each), categories, consultations, services and the storefront catalog. The admin sidebar shows them as Product, Consultation and Service Management |
-| [User](05-modules/user.md) | User profiles, user management, account status pages |
+| [Order](05-modules/order.md) | Orders, rounds and items; the staff order history and round sending; the admin order lists and order page |
+| [Product](05-modules/product.md) | Menu products and categories, with photos, Japanese names and dish drawings |
+| [User](05-modules/user.md) | User accounts and profiles, admin user management, account status pages |
 
-### Removed modules and features
+## Admin sidebar
 
-These modules were removed, along with their code, frontend pages, tests and docs: Company, Credit, Customer, Inquiry, Inventory, Order, Payment, Procurement, Report, RFQ, Shipment and Vendor. The admin sidebar no longer links to them.
+| Group | Items |
+|-------|-------|
+| — | Dashboard |
+| Orders | Pending orders, Cancel requests, Completed orders, Cancelled orders, All orders |
+| Menu | Products, Categories |
+| Restaurant | Tables, Users, Settings |
+| System | Roles, Permissions, User roles |
+| Account | Profile, Security |
 
-Features removed from the remaining modules:
+Each item shows only when the user has its permission. The Pending orders and Cancel requests items show live counts.
 
-- **Product:** draft products, brands, departments, sub-categories, variants, currency, prices, the `attributes` (key features) column, and the `product_images` table, which is replaced by a single `image` column.
-- **Consultations and services:** prices.
-- **CMS:** search keywords, and the compare and quotation pages.
-- **Dashboard:** the vendor, company, customer and storefront dashboards.
-- **Notification:** the comparison, inquiry response, order confirmation, quotation, RFQ quotation and user-suspended emails.
-- **Registration:** company and vendor sign-up. Self-registration now creates customer accounts only.
+## Rebuilding the database
 
-## Upgrading an existing database
+The project changes its create migrations directly instead of adding alter migrations, so an existing database should be rebuilt after pulling schema changes:
 
-The removed tables and columns were taken out of the create migrations themselves, so an existing database must be rebuilt with `php artisan migrate:fresh --seed`. The one remaining cleanup migration, `app/Modules/Auth/Database/migrations/2026_12_18_130000_remove_non_core_dashboard_permissions.php`, deletes the removed dashboard permissions and is safe on fresh databases.
+```bash
+php artisan migrate:fresh --seed
+```
+
+This deletes all data.
+
+A few migrations change existing tables instead of creating them. They are safe on a fresh database:
+
+| Migration | What it does |
+|-----------|--------------|
+| `Auth/…/2025_08_14_170933_add_two_factor_columns_to_users_table.php` | Adds Fortify's two-factor columns to `users` |
+| `CMS/…/2026_12_18_224646_change_number_to_string_on_tables_table.php` | Makes the table number a string, so tables like `1A` work |
+| `CMS/…/2026_12_19_001447_drop_sliders_testimonials_and_error_logs_tables.php` | Drops the removed sliders, testimonials and error log tables |
+| `Product/…/2026_12_19_091326_remove_product_publish_permission.php` | Deletes the old `product.publish` permission |

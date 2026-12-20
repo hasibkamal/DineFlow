@@ -2,7 +2,7 @@
 
 **Path:** `app/Modules/User/`
 
-Manages extended user profile data beyond the core `User` model (`app/Models/User.php`), admin user management (create/edit/activate/deactivate/suspend/delete), and the self-service profile and account-status pages. Non-core users land on `/profile` after login.
+Manages extended user profile data beyond the core `User` model (`app/Models/User.php`), admin user management (create/edit/activate/deactivate/suspend/delete), and the self-service profile and account-status pages. Core users (restaurant staff and managers) are managed here; non-core users land on `/profile` after login.
 
 ## Enums
 
@@ -23,7 +23,7 @@ Table: `user_profiles`
 | Column | Type | Notes |
 |--------|------|-------|
 | `user_id` | integer | indexed → users.id |
-| `customer_id` / `company_id` / `vendor_id` | integer | nullable, indexed. Legacy columns: the Company, Vendor and Customer modules are gone, so nothing sets them (not the admin forms, self-registration or the storefront profile update); `UserProfilePolicy` still reads `company_id`/`vendor_id` for its scope |
+| `customer_id` / `company_id` / `vendor_id` | integer | nullable, indexed. Legacy columns: the Company, Vendor and Customer modules are gone, so nothing sets them (not the admin forms, self-registration or the self-service profile update); `UserProfilePolicy` still reads `company_id`/`vendor_id` for its scope |
 | `designation`, `code` | string | nullable |
 | `alternative_email`, `alternative_phone` | string | nullable |
 | `dob` | date | nullable, cast `date:Y-m-d` |
@@ -158,7 +158,14 @@ GET    /api/users/{user}        (auth:sanctum)
 
 `resources/js/Modules/User/`
 
-- `admin/pages/users/` — `Index`, `Create`, `Show`, `Edit`. The forms have no company, vendor, trade-license or profile-type fields.
+- `admin/pages/users/`: `Index`, `Create`, `Show`, `Edit`.
+  - **Users list:** one row per user (avatar initial, name, role, status). "Add user" and the row's edit action open `UserForm` in a dialog.
+  - **`UserForm`** (`components/users/UserForm.tsx`): name, email, user type and password. When editing, the password is optional and the old one is kept when it is left empty. Profile details the form doesn't show (designation, documents, address, phone and so on) are kept: `UserProfileController::update` merges the stored values before saving.
+  - **User page** (`Show`): one card with the avatar, name, roles, status pill and a short list (email, phone, user type, roles, last sign-in, date added). The actions are:
+    - **Edit:** opens `UserForm` in a dialog.
+    - **Change password:** opens `ChangePasswordForm`, with the new password entered twice.
+    - **Activate, deactivate or suspend:** shown as the status allows, for core admins and not on their own account. Deactivating or suspending asks for a reason.
+- `frontend/pages/users/`: `Profile`, `edit-profile`, `change-password`, `Pending`, `Inactive`, `Suspended`, `NotFound`. The staff screen's Settings page uses `PUT /change-password` for password changes.
 - `frontend/pages/users/` — `Profile`, `edit-profile`, `change-password`, `Pending`, `Inactive`, `Suspended`, `NotFound`
 
 ## Database

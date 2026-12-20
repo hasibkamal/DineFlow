@@ -74,8 +74,8 @@ resources/js/
 ├── Stores/             # Global state stores (sidebar)
 ├── wayfinder/          # Wayfinder runtime
 ├── Core/               # Shared frontend infrastructure
-│   ├── Admin/          # Admin-only components, composables, navigation, utils
-│   ├── Frontend/       # Storefront components, composables, stores (cart), utils
+│   ├── Admin/          # Admin-only components (incl. the Form kit), composables, navigation, utils
+│   ├── Frontend/       # Shared pieces for non-admin pages (FrontendLayout header and footer)
 │   ├── Layouts/        # AdminLayout, AuthLayout, FrontendLayout
 │   └── Shared/
 │       ├── components/ # Shared UI primitives (button, dialog, select, number-input, stepper, …)
@@ -90,7 +90,7 @@ resources/js/
         │   ├── pages/{area}/        # Inertia page components (Index, Create, Show, Edit, …)
         │   ├── types/{area}/        # TypeScript interfaces
         │   └── index.ts             # Re-exports for cross-module imports (where present)
-        └── frontend/   # Storefront audience, same shape
+        └── frontend/   # Staff ordering screen and account pages, same shape
 ```
 
 An Inertia page named `Product/Admin/products/Show` resolves to `Modules/Product/admin/pages/products/Show.tsx`.
@@ -105,7 +105,7 @@ import type { Product, ProductCategory } from '@/Modules/Product/admin';
 
 - The shared `User` model lives at `app/Models/User.php` — never duplicate it inside a module.
 - Each module's `ServiceProvider` is responsible for registering its own bindings and routes.
-- Route files are separated by audience: `admin.php` (session auth + `check`), `api.php` (Sanctum), `web.php` (storefront — public or `auth` + `check`).
+- Route files are separated by audience: `admin.php` (session auth + `check`), `api.php` (Sanctum), `web.php` (staff screen and account pages: `auth` + `check`, or public).
 - Each module's `ServiceProvider` also registers its policies (`Gate::policy()`), observers and view namespace.
 - New classes belong inside their owning module's directory, not in a shared top-level `app/` location.
 - Each module's `Database/` directory contains `Factories/`, `Seeders/`, and `migrations/` subdirectories.

@@ -2,7 +2,7 @@
 
 **Path:** `app/Modules/Product/`
 
-Manages the product catalog: products, categories (a single level, no sub-categories), and the public storefront listing/detail pages. Products have no variants and no price (no price, currency or price-range columns).
+The restaurant menu: **products** (menu items) grouped into **categories**. Both have English and Japanese names, an optional photo and a dish drawing used when there is no photo. Staff pick from active products on the staff screen; managers edit the menu in the admin panel.
 
 ## Models
 
@@ -14,248 +14,144 @@ Table: `products`
 |--------|------|-------|
 | `id` | bigint | PK |
 | `category_id` | bigint | nullable, indexed |
-| `name` | string | |
-| `slug` | string | unique, indexed |
-| `description` | longtext | nullable |
-| `specifications` | longtext | nullable; rich text HTML (there is no `attributes` / key-features column) |
-| `image` | string | nullable; the product's single image, stored under `uploads/products` (there is no `product_images` table or gallery) |
-| `sort_order` | unsigned int | nullable |
-| `is_featured` | boolean | default false |
-| `published_at`, `published_by` | datetime / bigint | nullable |
-| SEO fields | — | via `seoFields()` macro: `seo_meta_title`, `seo_meta_keywords`, `seo_meta_description`, `seo_canonical_url`, `seo_og_title`, `seo_og_description`, `seo_og_image` |
-| `status`, `is_archive`, `created_by`, `updated_by`, `deleted_by` | — | via `defaultFields()` macro |
+| `name` | string | English name |
+| `name_ja` | string | nullable; Japanese name for the staff menu |
+| `slug` | string | unique; generated from `name` by `ProductObserver` |
+| `image` | string | nullable; photo path on the `public` disk, under `uploads/products` |
+| `art` | string(60) | nullable; dish drawing spec, e.g. `curry:#C8641F:meat` |
+| `price` | unsigned int | default 0; whole yen, tax included |
+| `sort_order` | unsigned int | nullable; menu position within the category |
+| `status` | string | `ProductStatus`: `active` (shown on the staff menu) or `hidden` |
+| `is_archive`, `created_by`, `updated_by`, `deleted_by` | — | via `defaultFields()` |
 | timestamps + `deleted_at` | — | soft delete |
 
-#### Statuses
+Relationships: `category()`, `creator()`, `updater()`.
 
-The `status` column uses the `ProductStatus` enum: `draft`, `submitted`, `published`, `inactive`. Only `submitted` and `inactive` products can be published from the admin.
-
-#### Relationships
-
-```php
-$product->category()        // BelongsTo → ProductCategory
-$product->creator()         // BelongsTo → User
-$product->updater()         // BelongsTo → User
-$product->publishedBy()     // BelongsTo → User
-```
-
-#### Scopes
-
-| Scope | Description |
-|-------|-------------|
-| `scopeStatus($status)` | Filter by status |
-| `scopeFeatured()` | `is_featured = true` |
-| `scopeSearch($search)` | Matches name |
-| `scopeByCategory($id)` | Filter by category |
-| `scopeWithoutArchived()` | Excludes archived rows |
-
----
+Scopes: `scopeStatus($status)`, `scopeActive()`, `scopeSearch($search)` (name), `scopeByCategory($id)`, `scopeWithoutArchived()`.
 
 ### `ProductCategory`
 
 Table: `product_categories`. A single-level list; products belong directly to a category.
 
-Fields: `name`, `slug`, `image`, `description`, `is_featured`, `sort_order`, SEO fields, `status` (`ProductCategoryStatus`: `active`/`inactive`), soft deletes.
-
-Relationship: `products()`.
-
-Scopes: `scopeActive()`, `scopeFeatured()`, `scopeSorted()` (by `sort_order`), `scopeWithoutArchived()`.
-
-The `image` accessor strips a leading `/` from the stored path.
-
----
-
-### `Consultation`
-
-Table: `consultations`. A consultation service listed by the admin, built the same way as a product (no image gallery: one `image`).
-
 | Column | Type | Notes |
 |--------|------|-------|
 | `id` | bigint | PK |
 | `name` | string | |
-| `slug` | string | unique, indexed; generated from `name` by `ConsultationObserver` |
-| `description` | longtext | nullable (rich text) |
-| `image` | string | nullable; stored under `uploads/consultations` |
-| `sort_order` | unsigned int | nullable |
-| `is_featured` | boolean | default false |
-| `published_at`, `published_by` | datetime / bigint | nullable; stamped when the consultation is published |
-| SEO fields | — | via `seoFields()` |
-| `status`, `is_archive`, `created_by`, `updated_by`, `deleted_by` | — | via `defaultFields()`; `status` cast to `ConsultationStatus` (`draft`, `submitted`, `published`, `inactive`) |
-| timestamps + `deleted_at` | — | soft delete |
+| `name_ja` | string | nullable |
+| `slug` | string | unique; generated from `name` by `ProductCategoryObserver` |
+| `art` | string(60) | nullable; dish drawing spec |
+| `image` | string | nullable; photo path under `uploads/product_categories` |
+| `sort_order` | unsigned int | default 0; order on the staff menu |
+| `status` | string | `ProductCategoryStatus`: `active`, `inactive` |
+| `is_archive`, audit columns, timestamps, `deleted_at` | — | via `defaultFields()`; soft delete |
 
-Consultations have no category. Relationships: `creator()`, `updater()`, `publishedBy()`. Scopes: `status()`, `featured()`, `search()` (name), `withoutArchived()`.
-
-`ConsultationService` handles create/update (image and OG image uploads, publish stamp), delete/forceDelete/restore, `publish()` and `toggleFeatured()`; `ConsultationRepository` paginates with search/status/featured filters and a sort whitelist, and returns per-status `stats`. Force deleting a consultation removes its stored images.
-
-### `Service`
-
-Table: `services`. A service listed by the admin, built the same way as a product (no image gallery: one `image`).
-
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | bigint | PK |
-| `name` | string | |
-| `slug` | string | unique, indexed; generated from `name` by `ServiceObserver` |
-| `description` | longtext | nullable (rich text) |
-| `image` | string | nullable; stored under `uploads/services` |
-| `sort_order` | unsigned int | nullable |
-| `is_featured` | boolean | default false |
-| `published_at`, `published_by` | datetime / bigint | nullable; stamped when the service is published |
-| SEO fields | — | via `seoFields()` |
-| `status`, `is_archive`, `created_by`, `updated_by`, `deleted_by` | — | via `defaultFields()`; `status` cast to `ServiceStatus` (`draft`, `submitted`, `published`, `inactive`) |
-| timestamps + `deleted_at` | — | soft delete |
-
-Services have no category. Relationships: `creator()`, `updater()`, `publishedBy()`. Scopes: `status()`, `featured()`, `search()` (name), `withoutArchived()`.
-
-`ServiceService` handles create/update (image and OG image uploads, publish stamp), delete/forceDelete/restore, `publish()` and `toggleFeatured()`; `ServiceRepository` paginates with search/status/featured filters and a sort whitelist, and returns per-status `stats`. Force deleting a service removes its stored images.
+Relationship: `products()`. Scopes: `scopeActive()`, `scopeSorted()` (by `sort_order`), `scopeWithoutArchived()`.
 
 ## Enums
 
 | Enum | Values |
 |------|--------|
-| `ProductStatus` | `draft`, `submitted`, `published`, `inactive` |
+| `ProductStatus` | `active`, `hidden` |
 | `ProductCategoryStatus` | `active`, `inactive` |
+| `ProductPermission` | `product.{view,create,edit,delete,view-all}`, `product.category.{view,create,edit,delete,view-all}` |
 
 ## DTOs
 
-| DTO | Description |
-|-----|--------------|
-| `ProductDTO` | Product fields (the image and OG image files are passed to `ProductService` separately); `fromArray()` / `toArray()` |
-| `ProductCategoryDTO` | Category fields |
+| DTO | Fields |
+|-----|--------|
+| `ProductDTO` | Category, names, price, sort order, status |
+| `ProductCategoryDTO` | `name`, `name_ja` |
 
-## Key Classes
+Photos are passed to the services separately as an `UploadedFile`.
 
-| Class | Responsibility |
-|-------|---------------|
-| `ProductService` | Product create/update (uploads or replaces the single `image` and the OG image), delete/forceDelete/restore, publish, archive (→ `inactive`), toggleFeatured |
-| `ProductCategoryService` | Category CRUD |
-| `ProductRepository` | Also `getPublished`, `getFeatured`, `getRelated`, `stats`; `paginate()` whitelists sort columns (`id`, `name`, `sort_order`, `status`, `created_at`) and falls back to `id` |
-| `ProductCategoryRepository` | DB queries with search/filter scopes |
+## Services
 
-### `ProductService` Methods
+### `ProductService`
 
 | Method | Description |
 |--------|-------------|
-| `create(dto, ogImageFile?, imageRows?)` | Creates the record; uploads the OG image if provided |
-| `update(model, dto, ogImageFile?, imageRows?)` | Updates; replaces the OG image only if a new one is provided |
-| `delete(model)` / `forceDelete(model)` / `restore(model)` | Soft delete / permanent delete / restore |
-| `publish(product)` | Sets `status = published` |
-| `archive(product)` | Sets `status = inactive` |
-| `toggleFeatured(model)` | Flips `is_featured` |
+| `create($dto, $image)` | Creates the product. Stores the photo with `uploadFile($image, 'products', $name)` when given |
+| `update($product, $dto, $image)` | Updates the product. `replaceFile()` swaps the photo when a new one is given, and keeps the old one otherwise |
+| `delete()`, `forceDelete()`, `restore()` | |
+| `toggleActive($product)` | Switches between `active` and `hidden` |
+
+### `ProductCategoryService`
+
+| Method | Description |
+|--------|-------------|
+| `create($dto, $image)` | New categories are `active` and go to the end of the menu (`nextSortOrder()`). Stores the photo with `uploadFile($image, 'product_categories', $name)` |
+| `update($category, $dto, $image)` | Updates the names; `replaceFile()` swaps the photo when a new one is given |
+| `delete($category)` | Soft-deletes the category; `ProductCategoryObserver` deletes its products too |
+
+`ProductCategoryRepository::move($category, 'up'|'down')` swaps a category with its neighbour in the menu order.
 
 ## Observers
 
-| Observer | Behaviour |
-|----------|-----------|
-| `ProductObserver` | Generates/regenerates `slug` from `name` (`generateSlug()`); on `forceDeleted` removes the stored image and OG image; clears the `configuration` cache on create/update |
-| `ProductCategoryObserver` | Slug handling; cascades delete to products; clears `web_menu` + `configuration` |
+- `ProductObserver`:
+  - Sets the slug on create, and again when the name changes.
+  - Clears the `configuration` cache on create and update.
+  - Deletes the photo when the product is force-deleted.
+- `ProductCategoryObserver`:
+  - Sets the slug in the same way.
+  - Cascades a delete to the category's products.
+  - Clears the `web_menu` and `configuration` caches on create and update.
+  - Deletes the photo when the category is force-deleted.
 
-> **Known issue:** the observers forget a `web_menu` cache key, but the `categoryMenu()` helper caches under `category_menu` (1 hour). Menu changes therefore only appear after that key expires or the cache is cleared.
+## Requests
 
-## Controllers
-
-| Controller | Route Type | Purpose |
-|------------|-----------|---------|
-| `Admin/ProductController` | Admin | Product CRUD, `toggleFeatured`, `publish`; `show` loads the category; `store`/`update` upload or replace the single `image` (as consultations do) |
-| `Admin/ProductCategoryController` | Admin | Category CRUD |
-| `Api/ProductApiController` | API | Product list/detail (Sanctum) |
-| `Api/ProductCategoryApiController` | API | Public read-only category list |
-| `Frontend/ProductController` | Web | Public product listing/detail |
-
-### Storefront listing (`products.index`)
-
-Filters (all optional, by slug): `search`, `category`; sorting whitelisted to `sort_order`, `name`, `created_at` (`asc`/`desc`); `per_page` default 12. Only `published` products are listed. Props include the filter echo and categories for the sidebar.
-
-`products.show` 404s unless the product is `published`; it loads the category plus up to 6 related products. The detail page offers add-to-cart and WhatsApp contact; there are no inquiry or order-request buttons.
-
-## Admin Routes
-
-```
-GET    /admin/products                                # index (admin.products.index)
-GET    /admin/products/create                          # create (admin.products.create)
-POST   /admin/products                                 # store (admin.products.store)
-GET    /admin/products/{product}                       # show (admin.products.show)
-GET    /admin/products/{product}/edit                  # edit (admin.products.edit)
-PUT    /admin/products/{product}                       # update (admin.products.update)
-DELETE /admin/products/{product}                       # destroy (admin.products.destroy)
-POST   /admin/products/{product}/toggle-featured       # (admin.products.toggle-featured)
-POST   /admin/products/{product}/publish               # (admin.products.publish) — submitted or inactive products only
-
-# Full resourceful CRUD (index/create/store/show/edit/update/destroy) at:
-/admin/product-categories       # admin.product-categories.*
-/admin/consultations            # admin.consultations.*
-/admin/services                 # admin.services.*
-
-POST   /admin/consultations/{consultation}/toggle-featured   # (admin.consultations.toggle-featured)
-POST   /admin/consultations/{consultation}/publish           # (admin.consultations.publish) — submitted or inactive only
-POST   /admin/services/{service}/toggle-featured             # (admin.services.toggle-featured)
-POST   /admin/services/{service}/publish                     # (admin.services.publish) — submitted or inactive only
-```
-
-All routes require `web`, `auth`, `verified`, `check` middleware.
-
-## API Routes
-
-```
-# Public — no auth (used by admin dropdowns and the storefront)
-GET /api/product-categories
-
-# Protected — Sanctum
-GET /api/products
-GET /api/products/{product}
-```
-
-## Public (Frontend) Routes
-
-```
-GET /products              # products.index
-GET /products/{product:slug}  # products.show — resolved by slug
-```
-
-## Route Files
-
-- `Routes/admin.php` — admin CRUD for products and categories (session auth)
-- `Routes/api.php` — public lookup endpoints + Sanctum-protected product list/detail
-- `Routes/web.php` — public product listing and detail (slug-bound)
-
-## Permissions
-
-`ProductPermission` enum values:
-
-```
-product.view            product.create           product.edit            product.delete
-product.publish         product.view-all
-
-product.category.view      product.category.create      product.category.edit
-product.category.delete    product.category.view-all
-
-product.consultation.view      product.consultation.create    product.consultation.edit
-product.consultation.delete    product.consultation.publish   product.consultation.view-all
-
-product.service.view      product.service.create    product.service.edit
-product.service.delete    product.service.publish   product.service.view-all
-```
-
-Enum cases are prefixed (`ProductView`, `ProductCategoryCreate`, …).
+| Request | Rules |
+|---------|-------|
+| `StoreProductRequest` / `UpdateProductRequest` | `category_id`, `name`, `name_ja`, `price` (whole yen, 0–10,000,000), `sort_order`, `status`, `image` (JPEG/PNG/GIF/WEBP, max 2 MB) |
+| `StoreProductCategoryRequest` / `UpdateProductCategoryRequest` | `name`, `name_ja`, `image` (JPEG/PNG/GIF/WEBP, max 2 MB) |
+| `MoveProductCategoryRequest` | `direction`: `up` or `down` |
 
 ## Policies
 
-All Product policies are plain permission checks (no user-type data scope):
+- `ProductPolicy`: `product.view` (or `product.view-all`) to list; `product.create`, `product.edit` and `product.delete` for changes.
+- `ProductCategoryPolicy`: the matching `product.category.*` permissions.
 
-| Policy | Rules |
-|--------|-------|
-| `ProductPolicy` | `viewAny`: `product.view` or `product.view-all`; `view`: `product.view`; `create`/`update`/`delete`/`restore`/`forceDelete`: matching `product.*`; `publish`: `product.publish`; `toggleFeatured`: `product.edit` |
-| `ProductCategoryPolicy` | `viewAny`/`view`/`create`/`update`/`delete` against the `product.category.*` permissions |
-| `ConsultationPolicy` | Same shape as `ProductPolicy`, against the `product.consultation.*` permissions |
-| `ServicePolicy` | Same shape as `ProductPolicy`, against the `product.service.*` permissions |
+## Routes
 
-## Frontend
+### Admin (`web, auth, verified, check`)
 
-`resources/js/Modules/Product/`
+| Method | Path | Name |
+|--------|------|------|
+| GET | `/admin/products` | `admin.products.index` (filters: `search`, `status`, `category`) |
+| GET/POST | `/admin/products/create`, `/admin/products` | `admin.products.create`, `.store` |
+| GET | `/admin/products/{product}` | `admin.products.show` |
+| GET/PUT | `/admin/products/{product}/edit`, `/admin/products/{product}` | `admin.products.edit`, `.update` |
+| DELETE | `/admin/products/{product}` | `admin.products.destroy` |
+| POST | `/admin/products/{product}/toggle-active` | `admin.products.toggle-active` |
+| GET/POST/PUT/DELETE | `/admin/product-categories/...` | `admin.product-categories.*` (resource) |
+| POST | `/admin/product-categories/{productCategory}/move` | `admin.product-categories.move` |
 
-- `admin/pages/` — `products/`, `categories/`, `consultations/`, `services/` (each `Index`, `Create`, `Show`, `Edit`). In the admin sidebar, Products and Categories sit under **Product Management**, while Consultations and Services each have their own root menu (**Consultation Management**, **Service Management**). Consultations and services each share one form (`ConsultationForm`, `ServiceForm`) for create and edit and appear under Product Management → Consultations / Services in the admin menu.
-- `frontend/pages/products/` — `Index` (filter sidebar, sort) and `Show` (`ProductDetails`: product image, add-to-cart, WhatsApp contact). Listing components: `ProductCard`, `ProductListFilters`, `ProductModal`. No product surface shows a price.
+Saving a product returns to the product list filtered to its category; saving a category returns to the category list.
 
-## Imports
+Forms that upload a photo send `multipart/form-data`. An edit posts with `_method=put`, because PHP only reads multipart bodies on POST.
 
-`Imports/` contains Maatwebsite Excel import classes (`ProductsImport`, `ProductCategoriesImport`, `ProductImagesImport`, which sets each product's `image` from its primary row in `product_images.xlsx`) paired with seed spreadsheets under `Database/Data/*.xlsx`, used by the seeders to bulk-load catalog data. `ProductsImport` matches each row to a category by its `category_slug` column and skips rows whose category does not exist.
+### Public (`web`)
+
+`/products` and `/products/{product:slug}` render a read-only menu listing and item page (`Product/Frontend/products/*`).
+
+### API
+
+See [API reference](../06-api/authentication-api.md): `GET /api/product-categories` (public), `GET /api/products` and `GET /api/products/{product}` (Sanctum).
+
+## Frontend (`resources/js/Modules/Product/admin/`)
+
+- **Products page** (`pages/products/Index.tsx`, `components/products/ProductGrid.tsx`):
+  - Category list on the left with product counts.
+  - Search and an "Active and hidden" filter.
+  - Product cards with a photo or dish drawing, name, category, price and a show/hide switch.
+  - "Add product" and clicking a card open `ProductForm` in a dialog.
+- **`ProductForm`**: photo (with preview and a client-side 2 MB check), name, Japanese name, price, category, and "Show on the staff menu".
+- **Categories page** (`components/categories/CategoryList.tsx`): categories in menu order with move up and move down, edit and delete. "Add category" and edit open `CategoryForm` in a dialog.
+- **`CategoryForm`**: photo, name, Japanese name.
+- **`MenuDish`**: shows the photo, or the dish drawing when there is none. **`MenuSwitch`** is the switch control.
+- **`format.ts`**: `yen()`, which formats as `¥1,500`.
+
+## Seeding
+
+`MenuSeeder` loads `Database/Data/menu.php`: the restaurant's categories in menu order (with Japanese names and dish drawings) and every item with its price. Existing rows are matched by name and updated, so it is safe to run again. `DatabaseSeeder` calls it.
+
+`ProductCategorySeeder` and `ProductSeeder` import the older spreadsheet data in `Database/Data/*.xlsx` through the classes in `Imports/`. They are not part of `DatabaseSeeder`.

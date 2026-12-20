@@ -59,7 +59,9 @@ Repositories must:
 - Use the shared `NumberInput` (`@/Core/Shared/components/number-input`, usually via a module's `NumberField`) for quantity/amount fields instead of `<input type="number">`
 - Gate action buttons with `usePermission().can('permission.name')`, using the shared `auth.permissions` prop
 - Use Wayfinder-generated helpers from `@/actions/` or `@/routes/` for URL generation
-- Chart.js charts go through `@/Core/Shared/utils/chart.ts` for registration and shared styling
+- The dashboard draws its charts with plain markup. If a Chart.js chart is needed, register it through `@/Core/Shared/utils/chart.ts`
+- Build admin add and edit forms from the Form kit (`@/Core/Admin/components/Form`): `FormDialog` on the list page, `FormPage` for the `Create` and `Edit` pages
+- Format yen with `yen()` (`@/Modules/Product/admin/components/menu/format`)
 
 ## DTO Rules
 
@@ -78,7 +80,7 @@ Repositories must:
 
 ## Authorization Rules
 
-- Each module defines a `{Module}Permission` enum with prefixed case names (e.g. `ProductView`, `SliderEdit`) and `values()`
+- Each module defines a `{Module}Permission` enum with prefixed case names (e.g. `ProductView`, `TableEdit`) and `values()`
 - Policies check permissions; a policy that also needs a user-type data scope uses a private `withinScope()` matching on `UserType` (see `UserProfilePolicy`)
 
 ## Enum Rules

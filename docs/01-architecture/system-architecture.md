@@ -2,18 +2,25 @@
 
 ## Overview
 
-Website follows a **modular monolith** architecture with DDD-inspired module separation. All business logic is organized into self-contained modules under `app/Modules/`; the React frontend mirrors that layout under `resources/js/Modules/`.
+DineFlow is a **modular monolith** with DDD-inspired module separation. Business logic lives in self-contained modules under `app/Modules/`. The React frontend mirrors that layout under `resources/js/Modules/`.
 
-The application is a product catalog with an admin panel and a public storefront. Six backend modules remain: Auth, CMS, Dashboard, Notification, Product and User.
+The app has two surfaces:
+
+| Surface | Paths | Who | Layout |
+|---------|-------|-----|--------|
+| Staff ordering screen | `/tables`, `/orders`, `/settings` | Core users (any role) taking orders | Full screen, no layout (`StaffShell`) |
+| Admin panel | `/admin/...` | Core users with admin permissions | `AdminLayout` |
+
+Seven backend modules: Auth, CMS, Dashboard, Notification, Order, Product and User.
 
 Users are typed by `App\Modules\User\Enums\UserType`:
 
 | Type | Who | Main surface |
 |------|-----|--------------|
-| `core` | Platform staff (Super Admin, Developer, Admin) | Admin panel (`/admin/...`) |
-| `customer` | Self-registered storefront accounts (no role) | Storefront and their `/profile` page |
+| `core` | Restaurant staff and managers (Super Admin, Developer, Admin) | Staff screen and admin panel |
+| `customer` | Self-registered accounts (no role) | Their `/profile` page |
 
-`company` and `vendor` remain enum cases, but nothing creates those accounts since the Company and Vendor modules were removed.
+`company` and `vendor` remain enum cases but nothing creates those accounts.
 
 ## Stack
 
@@ -21,29 +28,29 @@ Users are typed by `App\Modules\User\Enums\UserType`:
 |-------|-----------|
 | Backend | PHP 8.4, Laravel 13 |
 | Frontend | React 19, Inertia.js v3, TypeScript |
-| Web Auth | Laravel Fortify (incl. 2FA) |
-| API Auth | Laravel Sanctum |
-| RBAC | Spatie Laravel Permission v7 |
+| Web auth | Laravel Fortify |
+| API auth | Laravel Sanctum |
+| RBAC | Spatie Laravel Permission |
 | Database | MySQL |
 | Styling | Tailwind CSS v4 |
 | Routing helpers | Laravel Wayfinder |
 | PDFs | mPDF (`generatePDF()` helper) |
-| Spreadsheet import | Maatwebsite Excel (catalog seeders) |
-| Charts | Chart.js + react-chartjs-2 |
-| Client state | Zustand (cart) |
+| Spreadsheet import | Maatwebsite Excel (seeders) |
+| Toasts | sonner |
+| Dialogs | Headless UI |
 | Testing | Pest v4 |
 
-## Architecture Style
+## Architecture style
 
-- Modular monolith — one service provider per module
-- Service layer for business logic and transactions
-- Repository pattern for queries
-- Readonly DTOs between controllers and services
-- Policy-based authorization (see [RBAC](../04-core/role-permission-system.md))
-- Observers for slug generation, cascade soft-deletes and cache invalidation
-- PHP backed enums for every status/type column
+- Modular monolith: one service provider per module.
+- Service layer for business logic and transactions.
+- Repository pattern for queries.
+- Readonly DTOs between controllers and services.
+- Policy-based authorization (see [RBAC](../04-core/role-permission-system.md)).
+- Observers for slugs, tracking numbers, cascade soft-deletes, file cleanup and cache invalidation.
+- PHP backed enums for every status and type column.
 
-## Directory Layout
+## Directory layout
 
 ```plaintext
 app/
@@ -54,7 +61,7 @@ app/
 ├── Http/
 │   ├── Controllers/Controller.php
 │   └── Middleware/
-│       ├── CheckUser.php               # alias `check` — blocks users whose profile isn't active
+│       ├── CheckUser.php               # alias `check`: blocks users whose profile isn't active
 │       └── HandleInertiaRequests.php   # shared Inertia props
 ├── Models/
 │   └── User.php                # Shared User model (never duplicated in modules)
@@ -63,14 +70,15 @@ app/
 │   └── EventServiceProvider.php
 └── Modules/
     ├── Auth/                   # Fortify wiring, roles, permissions, profile/security pages
-    ├── CMS/                    # Sliders, site configuration, homepage, about/contact pages, error logs
-    ├── Dashboard/              # Product-based admin dashboard
+    ├── CMS/                    # Restaurant tables, restaurant settings, staff tables/settings screens
+    ├── Dashboard/              # Admin sales dashboard
     ├── Notification/           # Email (plus SMS/WhatsApp stubs) notifications, test page
-    ├── Product/                # Products, categories, storefront catalog
-    └── User/                   # User profiles, user management, account status pages
+    ├── Order/                  # Orders, rounds, items; staff history; admin order pages
+    ├── Product/                # Menu products and categories
+    └── User/                   # User accounts and profiles, account status pages
 ```
 
-## Module Structure
+## Module structure
 
 ```plaintext
 ModuleName/
@@ -101,7 +109,7 @@ ModuleName/
 
 Optional: `Actions/`, `Events/`, `Listeners/`, `Middleware/`, `Traits/`, `Helpers/` (Auth), `Imports/` (Product), `Mail/` and `Resources/views/emails/` (Notification).
 
-Each module registers itself in its `Providers/{Module}ServiceProvider.php`: `loadMigrationsFrom()`, `loadRoutesFrom()` for each route file, `loadViewsFrom()` with a lowercase namespace (e.g. `notification::emails.welcome`), `Gate::policy()` bindings and `Model::observe()` registrations. All providers are listed in `bootstrap/providers.php`: Auth, CMS, Dashboard, Notification, Product and User.
+Each module registers itself in `Providers/{Module}ServiceProvider.php`: `loadMigrationsFrom()`, `loadRoutesFrom()` for each route file, `loadViewsFrom()` where needed, `Gate::policy()` bindings and `Model::observe()` registrations. All providers are listed in `bootstrap/providers.php`.
 
 `routes/web.php` is empty; `routes/api.php` only mounts the Auth module's API routes under `/api/v1`.
 
@@ -109,14 +117,17 @@ Each module registers itself in its `Providers/{Module}ServiceProvider.php`: `lo
 
 | Alias | Class | Purpose |
 |-------|-------|---------|
-| `check` | `App\Http\Middleware\CheckUser` | Applied to every authenticated admin, storefront and `/api/v1` group. Redirects (or returns JSON 403/423/404) unless `user.profile.status` is `active` |
+| `check` | `App\Http\Middleware\CheckUser` | On every authenticated group. Redirects (or returns JSON 403/423/404) unless `user.profile.status` is `active` |
 | `role` | `Auth\Middleware\RoleMiddleware` | Role gate |
 | `permission` | `Auth\Middleware\PermissionMiddleware` | Permission gate |
 | `api.authenticate` | `Auth\Middleware\ApiAuthenticate` | API auth helper |
 
-Standard groups: admin routes use `web, auth, verified, check` (CMS omits `verified`); authenticated storefront routes use `web, auth, check`; public storefront routes use `web` only.
+Route groups:
+- Admin routes use `web, auth, verified, check`. CMS admin routes omit `verified`.
+- Staff screen routes use `web, auth, check`. Their controllers authorize with `OrderPolicy::create`, which allows any core user.
+- `/` redirects to `/tables`.
 
-## Shared Inertia Props
+## Shared Inertia props
 
 `HandleInertiaRequests::share()` provides on every page:
 
@@ -124,31 +135,38 @@ Standard groups: admin routes use `web, auth, verified, check` (CMS omits `verif
 |------|---------|
 | `name` | `config('app.name')` |
 | `auth.user` | Authenticated user with `profile` loaded |
-| `auth.permissions` | Flat list of permission names via roles, plus synthetic `user-roles.access` when the user can manage roles |
+| `auth.permissions` | Permission names via roles, plus a synthetic `user-roles.access` when the user can manage roles |
 | `auth.roles` | The user's role names |
 | `sidebarOpen` | From the `sidebar_state` cookie |
-| `categoryMenu` | Cached (1h) category menu: id, name, slug, image, is_featured (no sub-categories) |
-| `configuration` | Cached (1h) site configuration + featured categories/products |
+| `categoryMenu` | Cached (1h) active categories: id, name, name_ja, slug, art |
+| `configuration` | Cached (1h) restaurant settings, plus up to 8 categories and 4 products |
+| `adminCounts` | On `/admin` pages for users with `order.view`: `pending` and `cancelRequests` counts for the sidebar badges |
 
-## Cross-Module Conventions
+## Cross-module conventions
 
-- **Uploads** — `uploadFile()`/`replaceFile()` store on the `public` disk under `config('misc.uploads.directories.{type}')`, named from a slug of the given name.
-- **Audit columns** — the `defaultFields()` migration macro plus `bootModel()` (or observers) stamp `created_by`/`updated_by`/`deleted_by`; deleting also sets `is_archive`.
-- **Cascade deletes** — handled in observers (`deleting`), not by DB foreign keys.
-- **Prices** — products, consultations and services have no price; the storefront shows none and the cart tracks quantities only.
+- **Uploads:** `uploadFile()` and `replaceFile()` store files on the `public` disk under `config('misc.uploads.directories.{type}')`. The file name is a slug of the given name, with a number added when taken. `replaceFile()` keeps the old path when no new file is given, and otherwise deletes the old file. Product photos go to `uploads/products`, category photos to `uploads/product_categories`. Files are served through the `public/storage` link (`php artisan storage:link`).
+- **Tracking numbers:** `generateTrackingNumber('ORD')` returns `ORD-{ddmmyy}-{000001}`, counting up within the day. `OrderObserver::creating` calls it when an order has none.
+- **Audit columns:** the `defaultFields()` migration macro plus `bootModel()` (or observers) stamp `created_by`, `updated_by` and `deleted_by`. Deleting also sets `is_archive`.
+- **Cascade deletes:** handled in observers (`deleting`), not by database foreign keys.
+- **Money:** product prices are whole yen, tax included (unsigned integers). Order totals, item prices and payment amounts are decimals.
 
-## Core Flows
+## Core flows
 
 ```plaintext
-Admin: categories ──► products (draft → … → published) ──► admin dashboard (counts, recent products)
-Storefront: home / category menu ──► product list (search, category filters) ──► product detail
-                                                                                         ├──► cart (client-side)
-                                                                                         └──► WhatsApp contact
+Staff screen:  /tables ──► pick table ──► add items ──► send round ──► POST /orders
+                                                                      │
+                                   OrderService::placeRound() ◄───────┘
+                                   (open order for the table, or a new one;
+                                    new round + items; total updated; print_request set)
+
+Admin panel:   Pending orders ──► order page ──► take payment ──► Completed
+                             └──► cancel order ──────────────────► Cancelled
+               Cancel requests ──► cancel the order / decline (back to pending)
 ```
 
 Notifications: email verification and welcome mail on sign-up, password-reset mail, and a test send from `/admin/notifications`.
 
-## Frontend Structure
+## Frontend structure
 
 ```plaintext
 resources/js/
@@ -158,62 +176,61 @@ resources/js/
 ├── wayfinder/          # Wayfinder runtime
 ├── Stores/             # Global stores (sidebar.store.ts)
 ├── Core/
-│   ├── Admin/          # components (Table, Pagination, Sidebar, Header, RichTextEditor, Timeline, …),
-│   │                   # composables (usePermission, useDisclosure, …), navigation, utils
-│   ├── Frontend/       # storefront Header/Footer/Sidebar/carousels, composables (useAddToCart,
-│   │                   # useProductAction, usePermission), stores (useCartStore), utils (productLinks)
+│   ├── Admin/          # Admin shell: components (Sidebar, Header, Table, Pagination, Form kit, …),
+│   │                   # composables (usePermission, …), navigation, utils
+│   ├── Frontend/       # Shared pieces for non-admin pages
 │   ├── Layouts/        # AdminLayout, AuthLayout, FrontendLayout
-│   └── Shared/
-│       ├── components/ # shadcn-style primitives (button, dialog, sheet, select, stepper, number-input, …)
-│       ├── composables/# useAppearance, useFlashToast, useTwoFactorAuth, useWindowWidth, …
-│       ├── types/
-│       └── utils/      # chart.ts (Chart.js setup), rich-text.ts, format.ts, permission.ts
+│   └── Shared/         # UI primitives, composables, types, utils
 └── Modules/
     └── {Module}/
         ├── admin/      # components/, composables/, pages/, types/, index.ts
-        └── frontend/   # same shape, for storefront pages
+        └── frontend/   # same shape, for staff-screen and account pages
 ```
+
+### Admin form kit
+
+`resources/js/Core/Admin/components/Form/index.tsx` holds the shared form pieces in the design's style: `FormPage`, `BackLink`, `FormCard`, `FormDialog` (centred dialog, bottom sheet on phones), `FormSection`, `FormField`, `FormInput`, `FormSelect`, `FormTextarea`, `FormSwitch`, `SwitchRow`, `SubmitButton` and `FieldError`. Add and edit forms open in a `FormDialog` from their list page; the `Create` and `Edit` pages wrap the same form in `FormPage`.
 
 ### Page resolution
 
-Controllers render `Module/Section/area/Page` (e.g. `Product/Admin/products/Index`), which `app.tsx` resolves to `resources/js/Modules/Product/admin/pages/products/Index.tsx` (the section segment is lower-cased). Auth pages render `auth/*` and live in `Modules/Auth/frontend/pages/auth/`.
-
-### Theme colors
-
-The brand colors come from the logo: navy for primary and electric teal for accents.
-
-- **Navy primary:** `data-theme-primary="navy"` is set on `<html>` (`resources/views/app.blade.php`) and on the storefront wrapper (`FrontendLayout`). Its ramp is defined in `resources/css/admin/colors.css`, with `primary-600` = `#01328a`, so buttons, links, focus rings and the sidebar follow `primary-*`.
-- **Electric teal accent:** the `electric-*` utilities (`electric-500` = `#02bdbb`) cover gradients, badges and highlights. The admin `secondary` color (badges such as "Submitted") uses the same teal.
-- **Amber** is kept only where it means something: featured stars, ratings, draft badges, warnings and the "fair" password strength.
-- **Emails and error pages** (`resources/views/errors/`) use the same navy and teal values.
+Controllers render `Module/Section/area/Page` (e.g. `Product/Admin/products/Index`). `app.tsx` resolves this to `resources/js/Modules/Product/admin/pages/products/Index.tsx` (the section segment is lower-cased). Auth pages render `auth/*` and live in `Modules/Auth/frontend/pages/auth/`.
 
 ### Layouts
 
-- `AuthLayout` — `auth/Login`, `auth/Register`, `auth/ForgotPassword`, `auth/ConfirmPassword`
-- `FrontendLayout` — other `auth/*` pages and every page whose name contains `/Frontend/`
-- `AdminLayout` — everything else
+- No layout: the staff screen pages `CMS/Frontend/tables/Index`, `CMS/Frontend/settings/Index` and `Order/Frontend/orders/Index`. They draw their own chrome with `StaffShell`.
+- `AuthLayout`: `auth/Login`, `auth/Register`, `auth/ForgotPassword`, `auth/ResetPassword`, `auth/ConfirmPassword`, `auth/VerifyEmail`.
+- `FrontendLayout`: other `auth/*` pages and pages whose name contains `/Frontend/`.
+- `AdminLayout`: everything else.
 
-## Authentication Flow
+### Admin design
 
-### Web (React/Inertia)
+The admin shell follows the DineFlow admin design: a 236px sidebar on a `#F4F6F8` background, white cards with `#DADFE5` borders, and the main blue `#1F5FBF`. Other colours: ink `#1B222B`, soft text `#58636F`, green `#1E8A4C`, red `#C8372D`. The shell styles live in `resources/css/admin/momo-shell.css`; the staff screen's styles live in `resources/css/staff.css`.
 
+### Dish drawings
+
+Products and categories without a photo show a dish drawing. The `art` column stores a spec such as `curry:#C8641F:meat`. `dishArt()` in `Modules/CMS/frontend/composables/art.ts` turns it into an SVG; `artFor()` picks one from the item's names when `art` is empty.
+
+## Authentication flow
+
+### Web
+
+```plaintext
+User → Fortify login → session → `check` middleware → Inertia pages
 ```
-User → Fortify (login / 2FA) → session → `check` middleware → Inertia pages
-```
 
-Post-login redirect is decided by `Auth\Http\Responses\LoginResponse` based on `user.type`: core users go to `/admin/dashboard/core`, everyone else to `/profile`.
+`Auth\Http\Responses\LoginResponse` decides where to go after login: core users go to `/admin/dashboard/core`, everyone else to `/profile`.
 
 ### API
 
-```
+```plaintext
 Client → Bearer token (Sanctum) → /api/... read endpoints
 ```
 
-No endpoint issues tokens yet — see [06-api/authentication-api.md](../06-api/authentication-api.md).
+No endpoint issues tokens yet. See [06-api/authentication-api.md](../06-api/authentication-api.md).
 
-## API Architecture
+## API architecture
 
-- Auth lookups under `/api/v1/`; module endpoints under `/api/`
-- Sanctum token authentication (the product-category lookup is public)
-- Eloquent API Resources for JSON responses
-- All module endpoints are read-only
+- Auth lookups under `/api/v1/`; module endpoints under `/api/`.
+- Sanctum token authentication (the product-category lookup is public).
+- Eloquent API Resources for JSON responses.
+- All module endpoints are read-only.

@@ -101,7 +101,7 @@ Route::middleware(['web', 'auth', 'verified', 'check'])->group(function () {
 });
 ```
 
-Public registration creates `customer` accounts only. `RegisterRequest` accepts no other `type`, the register page has no account-type, company or vendor picker, and `AuthService::register()` assigns no role: the storefront routes a customer uses need none. New accounts start `pending`.
+Public registration creates `customer` accounts only. `RegisterRequest` accepts no other `type`, the register page has no account-type, company or vendor picker, and `AuthService::register()` assigns no role: the self-service profile pages a customer uses need none. Customers cannot use the staff screen or the admin panel. New accounts start `pending`.
 
 ### Account Status Check
 

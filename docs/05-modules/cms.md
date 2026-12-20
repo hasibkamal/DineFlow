@@ -2,158 +2,106 @@
 
 **Path:** `app/Modules/CMS/`
 
-Site content and the public storefront shell: homepage sliders, client testimonials, the single global site `Configuration` record, the homepage, the About and Contact pages, and an admin error-log viewer. The storefront cart UI also lives in this module's frontend.
+The restaurant itself: its **tables**, its **settings** (the single `Configuration` record), and two of the three staff screen pages: **Tables**, where orders are taken, and **Settings**. The third staff page, the order history, belongs to the [Order module](order.md) but shares this module's staff components.
 
 ## Models
 
-### `Slider`
+### `Table`
 
-Table: `sliders`
+Table: `tables`
 
-Fields: `title`, `description`, `image` (required), `is_active` (default true), `sort_order` (default 0), SEO fields (via `seoFields()`), `status`, plus `defaultFields()`.
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | bigint | PK |
+| `number` | string(20) | unique among tables; upper-case letters, digits and `-`, e.g. `12` or `1A` |
+| `status` | string | `TableStatus`: `active` (in use) or `inactive` |
+| `is_archive`, audit columns, timestamps, `deleted_at` | — | via `defaultFields()`; soft delete |
 
-Statuses: `SliderStatus` enum — `active`, `inactive`.
+Scopes: `scopeActive()`, `scopeOrderByNumber($direction)` (numbers in natural order), `scopeSearch($search)`, `scopeWithoutArchived()`. Relationships: `creator()`, `updater()`.
 
-Scopes: `scopeActive()` (status = active), `scopeSearch($search)` (title/description), `scopeOrdered()` (by `sort_order` then `created_at` desc), `scopeWithoutArchived()`. Relationships: `creator()`, `updater()`.
-
-The `image` accessor strips a leading `/` from the stored path.
-
-### `Testimonial`
-
-Table: `testimonials`
-
-Fields: `name`, `designation`, `company`, `photo` (optional, stored under `uploads/testimonials`), `message`, `rating` (1–5, nullable), `sort_order` (default 0), plus `defaultFields()`.
-
-Statuses: `TestimonialStatus` enum — `active`, `inactive`.
-
-Scopes: `scopeActive()`, `scopeSearch($search)` (name/company/message), `scopeOrdered()`, `scopeWithoutArchived()`. Relationships: `creator()`, `updater()`. `TestimonialService::forceDelete()` also deletes the stored photo.
+The staff screen also has a fixed **Take Out** table (`TAKEOUT` in `frontend/composables/format.ts`, `OrderService::TAKEOUT_TABLE` on the server). It is not stored in this table.
 
 ### `Configuration`
 
-Global site configuration — a single settings record.
+The restaurant's settings: one record.
 
 Table: `configurations`
 
 Fields: `name`, `description`, `logo`, `favicon`, `website`, `email`, `phone`, `address`, `copyright`, `facebook`, `youtube`, `twitter`, `instagram`, `linkedin`, `pinterest`, `google_plus`, `status` (`ConfigurationStatus`: `active`, `inactive`), plus `defaultFields()`.
 
-`socialLinks()` returns only the populated social URL fields. `logo` and `favicon` accessors strip a leading `/`. Scopes: `scopeActive()`, `scopeWithoutArchived()`.
+`socialLinks()` returns only the filled-in social URLs. Scopes: `scopeActive()`, `scopeWithoutArchived()`.
 
-`ConfigurationObserver` clears the `configuration` cache on create/update. The global `configuration()` helper (cached 1 hour) shares this record — plus up to 8 featured categories and 4 featured published products — with every Inertia page as the `configuration` prop.
+`ConfigurationObserver` clears the `configuration` cache on create and update. The global `configuration()` helper (cached 1 hour) shares this record with every Inertia page.
 
-### `ErrorLog`
+## Enums
 
-Table: `error_logs`
+| Enum | Values |
+|------|--------|
+| `TableStatus` | `active`, `inactive` |
+| `ConfigurationStatus` | `active`, `inactive` |
+| `CmsPermission` | `cms.table.{view,create,edit,delete}`, `cms.configuration.{view,create,edit,delete}` |
 
-Fields: `user_id` (nullable), `message`, `context` (JSON, nullable), `file`, `line`, `trace`, timestamps.
+## Services
 
-`ErrorLogService::log($message, $context, $exception)` stores a row against the signed-in user. If the write itself fails it falls back to the log file and returns `null`, so callers never crash.
-
-## DTOs
-
-| DTO | Description |
-|-----|--------------|
-| `SliderDTO` | Slider fields |
-| `TestimonialDTO` | Testimonial fields |
-| `ConfigurationDTO` | Configuration fields |
-
-## Key Classes
-
-| Class | Responsibility |
-|-------|---------------|
-| `SliderService` | Slider CRUD, `toggleActive` |
-| `TestimonialService` | Testimonial CRUD with photo upload/replace, `toggleActive` |
-| `ConfigurationService` | `getOrCreate()` the single record; `update()` replaces logo/favicon uploads (`uploads/configurations`) |
-| `ErrorLogService` | Writes `error_logs` rows (see above) |
-| `SliderRepository`, `TestimonialRepository`, `ConfigurationRepository`, `ErrorLogRepository` | DB queries |
-| `CMSRepository` | Generic catalog-style repository (published/featured/related lookups); not used by the current controllers |
-
-## Controllers
-
-| Controller | Route Type | Purpose |
-|------------|-----------|---------|
-| `Admin/SliderController` | Admin | Slider CRUD + `toggleActive` |
-| `Admin/TestimonialController` | Admin | Testimonial CRUD + `toggleActive` |
-| `Admin/ConfigurationController` | Admin | Edit/update the single configuration record |
-| `Admin/ErrorLogsController` | Admin | Paginated, searchable error-log list (sortable by `message`, `created_at`) |
-| `Api/SliderApiController` | API | Slider list/detail (Sanctum) |
-| `Api/ConfigurationApiController` | API | Configuration list/detail (Sanctum) |
-| `Frontend/HomeController` | Web | Homepage payload: active sliders, active categories (no sub-categories), published products grouped by category, up to 12 featured published products |
-| `Frontend/PageController` | Web | `about` (with live category count) and `contact` |
+| Service | Description |
+|---------|-------------|
+| `TableService` | Create, update, delete, force delete, restore, and `toggleActive()` (in use / not in use) |
+| `ConfigurationService` | `getOrCreate()` for the single record, and `update()` with logo and favicon uploads |
+| `StaffMenuService` | What the staff screen needs: `tables()` (active table numbers in order), `categories()` (active categories in menu order, with `name_ja` and `art`) and `items()` (active products with Japanese name, category, price, photo URL and `art`) |
 
 ## Routes
 
-### Admin (`Routes/admin.php` — `web`, `auth`, `check`; no `verified` requirement)
+### Staff screen (`Routes/web.php`, `web` + `auth, check`)
 
-```
-/admin/cms/sliders                              # admin.cms.sliders.* (full resource)
-POST /admin/cms/sliders/{slider}/toggle-active  # admin.cms.sliders.toggle-active
-/admin/cms/testimonials                                   # admin.cms.testimonials.* (full resource)
-POST /admin/cms/testimonials/{testimonial}/toggle-active  # admin.cms.testimonials.toggle-active
+| Method | Path | Name | Page |
+|--------|------|------|------|
+| GET | `/` | `cms.index` | Redirects to `/tables` |
+| GET | `/tables` | `cms.tables.index` | `CMS/Frontend/tables/Index`. `?table=12` opens that table |
+| GET | `/settings` | `cms.settings.index` | `CMS/Frontend/settings/Index` |
 
-GET  /admin/cms/configuration                   # admin.cms.configuration.edit
-PUT  /admin/cms/configuration                   # admin.cms.configuration.update
+Both controllers authorize with `OrderPolicy::create`, which allows any core user.
 
-GET  /admin/cms/error-logs                      # admin.cms.error-logs.index
-```
+### Admin (`Routes/admin.php`, `web, auth, check`)
 
-### API (`Routes/api.php`, Sanctum)
+| Method | Path | Name |
+|--------|------|------|
+| GET/POST/PUT/DELETE | `/admin/cms/tables/...` | `admin.cms.tables.*` (resource) |
+| POST | `/admin/cms/tables/{table}/toggle-active` | `admin.cms.tables.toggle-active` |
+| GET | `/admin/cms/configuration` | `admin.cms.configuration.edit` |
+| PUT | `/admin/cms/configuration` | `admin.cms.configuration.update` |
 
-```
-GET /api/cms/sliders                         # api.cms.sliders.index
-GET /api/cms/sliders/{slider}                # api.cms.sliders.show
-GET /api/cms/configurations                  # api.cms.configurations.index
-GET /api/cms/configurations/{configuration}  # api.cms.configurations.show
-```
+### API (`auth:sanctum`)
 
-### Public (`Routes/web.php`)
-
-```
-GET /                   # cms.index — homepage
-GET /about              # cms.about.index
-GET /contact            # cms.contact.index
-```
-
-The compare and quotation pages were removed along with their routes, services, request classes and PDF views.
-
-> **Known issue:** `Routes/web.php` still registers `/help`, `/privacy-policy`, `/return-refund-rules`, `/care` and `/terms-and-conditions`, but `PageController` has no methods for them, so these URLs return a 500.
-
-## Permissions
-
-`CmsPermission` enum values:
-
-```
-cms.slider.view          cms.slider.create         cms.slider.edit         cms.slider.delete
-cms.testimonial.view     cms.testimonial.create    cms.testimonial.edit    cms.testimonial.delete
-cms.configuration.view   cms.configuration.create  cms.configuration.edit  cms.configuration.delete
-cms.error-log.view
-```
-
-## Policies
-
-| Policy | Rules |
-|--------|-------|
-| `SliderPolicy` | `viewAny`/`view`: `cms.slider.view`; `create`; `update`/`toggleActive`: `cms.slider.edit`; `delete`/`restore`/`forceDelete`: `cms.slider.delete` |
-| `TestimonialPolicy` | Same shape as `SliderPolicy`, using the `cms.testimonial.*` permissions |
-| `ConfigurationPolicy` | `view`: `cms.configuration.view`; `update`: `cms.configuration.edit` |
-| `ErrorLogPolicy` | `viewAny`: `cms.error-log.view` |
+`GET /api/cms/configurations`, `GET /api/cms/configurations/{configuration}`.
 
 ## Frontend
 
-`resources/js/Modules/CMS/`
+### Staff screen (`resources/js/Modules/CMS/frontend/`)
 
-- `admin/pages/` — `sliders/` (`Index`, `Create`, `Show`, `Edit`), `testimonials/` (`Index`, `Create`, `Show`, `Edit`; one side-sheet `TestimonialForm` serves create and edit), `configurations/Edit`, `error-logs/`
-- `frontend/pages/home/Index.tsx` — `HomePage` with `CategorySidebar`/`StickySidebar`, `FeaturedProducts`, `HighlightedCategoryProducts`, `YouMayLike`, `HomeQuotation`, `ServiceAdd`, `MobileServiceShortcuts`
-- `frontend/pages/page/` — `about-us` and `contact-us` are served. `Help`, `privacy-policy`, `terms-conditions`, `return-refund` and `csr` pages remain but have no working route.
-- `frontend/components/cart/` — `Cart`, `CartDrawer`, `CartItem`
+The staff pages render without a layout and draw their own chrome with `components/StaffShell.tsx`, which has the bottom tab bar: Tables, Orders, Settings.
 
-### Cart
+- **Tables** (`pages/tables/Index.tsx`, `components/tables/`):
+  - `TablesView`: the tables board, showing which tables have an open order.
+  - `OrderView`: one table's order screen. Pick a category, add items, change quantities, add notes (`NoteDialog`), then send the round. Sending posts to `orders.store`.
+- **Ticket flow** (`components/orders/`):
+  - `TicketFlow` and `Ticket`: preview and print kitchen tickets and reprints.
+  - `CancelDialog`: cancels items and prints a cancel ticket. The cancellation is kept on the device only.
+- **Settings** (`pages/settings/Index.tsx`, `components/settings/SettingsView.tsx`):
+  - Language, English or Japanese (`LangSwitch`).
+  - Kitchen ticket options.
+  - Password change, which posts to `/change-password`.
+  - Sign out, and a link to the admin panel for users with `dashboard.core.view`.
+- **Composables:**
+  - `useStaffCore`: shared screen state.
+  - `i18n.ts`: English and Japanese strings.
+  - `format.ts`: yen, clock and other formatting, plus settings kept in `localStorage` under the `momo.` prefix.
+  - `art.ts`: dish drawings.
+  - `orders/`, `tables/`, `settings/`: one hook per page.
+- **`Dish`** draws an item's photo or dish drawing. **`Icon`** holds the staff screen icons.
 
-The cart is client-side only: a persisted Zustand store (`@/Core/Frontend/stores/useCartStore.ts`, localStorage key `IndustryBazar-cart`) that records its owner (`syncOwner`): a guest cart is adopted on sign-in, but once it belongs to a user, signing out (or a different account signing in) empties it. Each line keeps `product_id`, title, slug, image and quantity; there are no prices or totals.
+The `components/home/` and `components/cart/` folders are left over from the old storefront. Nothing renders `HomePage` or `Cart` any more; only `CartDrawer` is still imported, by the `FrontendLayout` header (`Core/Frontend/components/Header/HeaderTop.tsx`).
 
-> **Known issue:** the cart still shows Compare, Quotation, Inquiry and Order-request actions. They link to pages that no longer exist.
->
-> **Known issue:** the About, Contact and Help pages still describe RFQs, inquiries and orders, and import `@/routes/inquiries`, `@/routes/orders`, `@/routes/order-requests` and `@/routes/rfqs`, which Wayfinder no longer generates. `tsc` reports these imports and the frontend build cannot resolve them until that copy is rewritten.
+### Admin (`resources/js/Modules/CMS/admin/`)
 
-### Admin sidebar
-
-The CMS menu lists Sliders, Testimonials, Configuration and Error Logs. Its Notifications item is commented out in `resources/js/Core/Admin/navigation/index.ts`; `/admin/notifications` still works when opened directly.
+- **Tables** (`pages/tables/`, `components/tables/`): a grid of table cards (`TableCard`) with edit and delete. `TableForm` opens in a dialog with the table number and an "In use" switch.
+- **Settings** (`pages/configurations/Edit.tsx`, `components/configurations/ConfigurationForm.tsx`): one card with a "Restaurant" section (name, description, logo, favicon, contact details) and a "Social links" section.
