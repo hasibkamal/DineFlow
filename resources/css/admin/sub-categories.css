@@ -1,0 +1,67 @@
+/* Sub-categories index table: slightly smaller text than the default text-sm body size. */
+.sub-categories-table-wrapper .sub-categories-table .table-td,
+.sub-categories-table-wrapper .sub-categories-table .table-th {
+    font-size: 0.8125rem !important;
+}
+
+/* Sub-categories index table: below desktop widths, shrink text and padding so rows
+   stay compact instead of growing taller as columns reflow. */
+@media (max-width: 1023px) {
+    .sub-categories-table-wrapper .sub-categories-table .table-td,
+    .sub-categories-table-wrapper .sub-categories-table .table-th {
+        font-size: 0.75rem !important;
+        padding: 0.5rem 0.625rem;
+    }
+}
+
+/* Sub-categories index table: from tablet widths and above, reflow columns to fit the
+   viewport instead of overflowing horizontally. Only below tablet width does
+   the table keep the nowrap + horizontal scroll behavior. */
+@media (min-width: 768px) {
+    .sub-categories-table-wrapper .sub-categories-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .sub-categories-table-wrapper .sub-categories-table .table-td,
+    .sub-categories-table-wrapper .sub-categories-table .table-th {
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+
+    .sub-categories-table-wrapper .table-td > div.flex > * {
+        min-width: 0;
+    }
+
+    /* Columns: name, category, status, featured, sort, actions */
+    .sub-categories-table-wrapper .sub-categories-table th:nth-child(1),
+    .sub-categories-table-wrapper .sub-categories-table td:nth-child(1) {
+        width: 34%;
+    }
+
+    .sub-categories-table-wrapper .sub-categories-table th:nth-child(2),
+    .sub-categories-table-wrapper .sub-categories-table td:nth-child(2) {
+        width: 20%;
+    }
+
+    .sub-categories-table-wrapper .sub-categories-table th:nth-child(3),
+    .sub-categories-table-wrapper .sub-categories-table td:nth-child(3) {
+        width: 12%;
+    }
+
+    .sub-categories-table-wrapper .sub-categories-table th:nth-child(4),
+    .sub-categories-table-wrapper .sub-categories-table td:nth-child(4) {
+        width: 12%;
+    }
+
+    .sub-categories-table-wrapper .sub-categories-table th:nth-child(5),
+    .sub-categories-table-wrapper .sub-categories-table td:nth-child(5) {
+        width: 10%;
+    }
+
+    .sub-categories-table-wrapper .sub-categories-table th:nth-child(6),
+    .sub-categories-table-wrapper .sub-categories-table td:nth-child(6) {
+        width: 12%;
+    }
+}

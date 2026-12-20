@@ -1,0 +1,102 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: website-app
+    container_name: website_app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html:delegated
+      - ./docker/nginx/default.conf:/etc/nginx/http.d/default.conf
+      - ./docker/supervisor/supervisord.conf:/etc/supervisor/conf.d/supervisord.conf
+      - storage-data:/var/www/html/storage
+    environment:
+      - APP_ENV=${APP_ENV:-local}
+      - APP_DEBUG=${APP_DEBUG:-true}
+      - DB_CONNECTION=${DB_CONNECTION:-mysql}
+      - DB_HOST=${DB_HOST:-db}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_DATABASE=${DB_DATABASE:-website}
+      - DB_USERNAME=${DB_USERNAME:-website}
+      - DB_PASSWORD=${DB_PASSWORD:-password}
+      - REDIS_HOST=redis
+      - RUN_MIGRATIONS=${RUN_MIGRATIONS:-true}
+      - CHOKIDAR_USEPOLLING=true
+    ports:
+      - "${APP_PORT:-8080}:80"
+      - "${VITE_PORT:-5174}:5173"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - website
+
+  db:
+    image: mysql:8.4
+    container_name: website_db
+    restart: unless-stopped
+    command: --mysql-native-password=ON --authentication-policy=mysql_native_password
+    environment:
+      - MYSQL_DATABASE=${DB_DATABASE:-website}
+      - MYSQL_USER=${MYSQL_USER:-website}
+      - MYSQL_PASSWORD=${DB_PASSWORD:-password}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-password}
+      - MYSQL_ROOT_HOST=%
+    volumes:
+      - db-data:/var/lib/mysql
+    ports:
+      - "${FORWARD_DB_PORT:-3308}:3306"
+    networks:
+      - website
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-p${DB_PASSWORD:-password}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:alpine
+    container_name: website_redis
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    networks:
+      - website
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: website_phpmyadmin
+    restart: unless-stopped
+    environment:
+      - PMA_ARBITRARY=1
+      - PMA_HOST=db
+      - PMA_USER=root
+      - PMA_PASSWORD=${MYSQL_ROOT_PASSWORD:-password}
+    ports:
+      - "${PMA_PORT:-8081}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - website
+
+networks:
+  website:
+    driver: bridge
+
+volumes:
+  db-data:
+    driver: local
+  redis-data:
+    driver: local
+  storage-data:
+    driver: local

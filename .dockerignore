@@ -1,0 +1,50 @@
+# Version control
+.git
+.github
+
+# Environment files
+.env
+.env.backup
+.env.production
+
+# Dependencies (installed during build)
+node_modules
+vendor
+
+# Built assets (rebuilt during image build)
+public/build
+public/storage
+
+# Storage (runtime data)
+storage/*.key
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/logs/*
+bootstrap/cache/*.php
+
+# Tests (not needed in production image)
+tests
+phpunit.xml
+.phpunit.result.cache
+
+# Documentation
+*.md
+docs
+
+# Editor and IDE configs
+.editorconfig
+.idea
+.vscode
+.claude
+CLAUDE.md
+
+# Docker files (no self-reference needed)
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Logs
+npm-debug.log
+yarn-debug.log
+yarn-error.log

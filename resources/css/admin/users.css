@@ -1,0 +1,302 @@
+@theme {
+    --text-xs-plus: 0.8125rem;
+    --text-xs-plus--line-height: 1.125rem;
+    --shadow-soft:
+        rgba(145, 158, 171, 0.2) 0px 0px 2px 0px,
+        rgba(145, 158, 171, 0.12) 0px 12px 24px -4px;
+    --ease-elastic: cubic-bezier(0.53, 0.21, 0.29, 0.67);
+
+    --color-this-lighter: var(--this-lighter);
+    --color-this-light: var(--this-light);
+    --color-this: var(--this);
+    --color-this-darker: var(--this-darker);
+
+    /* Secondary follows the logo's electric teal (see colors.css). */
+    --color-secondary-lighter: #4fe0db;
+    --color-secondary-light: #1ccfcb;
+    --color-secondary: #029ea3;
+    --color-secondary-darker: #037e86;
+
+    --color-info-lighter: var(--color-sky-400);
+    --color-info-light: var(--color-sky-500);
+    --color-info: var(--color-sky-600);
+    --color-info-darker: var(--color-sky-700);
+
+    --color-success-lighter: var(--color-emerald-400);
+    --color-success-light: var(--color-emerald-500);
+    --color-success: var(--color-emerald-600);
+    --color-success-darker: var(--color-emerald-700);
+
+    --color-warning-lighter: #ffba42;
+    --color-warning-light: #ffa71a;
+    --color-warning: #f59200;
+    --color-warning-darker: #db7c00;
+
+    --color-error-lighter: #ff8a5c;
+    --color-error-light: #ff6933;
+    --color-error-darker: #e52e00;
+}
+
+/* ── `this:<color>` indirection used by Badge/Button/Avatar/Pagination ── */
+
+.this\:primary {
+    --color-this-lighter: var(--color-primary-400);
+    --color-this-light: var(--color-primary-500);
+    --color-this: var(--color-primary-600);
+    --color-this-darker: var(--color-primary-700);
+}
+
+.this\:secondary {
+    --color-this-lighter: var(--color-secondary-lighter);
+    --color-this-light: var(--color-secondary-light);
+    --color-this: var(--color-secondary);
+    --color-this-darker: var(--color-secondary-darker);
+}
+
+.this\:info {
+    --color-this-lighter: var(--color-info-lighter);
+    --color-this-light: var(--color-info-light);
+    --color-this: var(--color-info);
+    --color-this-darker: var(--color-info-darker);
+}
+
+.this\:success {
+    --color-this-lighter: var(--color-success-lighter);
+    --color-this-light: var(--color-success-light);
+    --color-this: var(--color-success);
+    --color-this-darker: var(--color-success-darker);
+}
+
+.this\:warning {
+    --color-this-lighter: var(--color-warning-lighter);
+    --color-this-light: var(--color-warning-light);
+    --color-this: var(--color-warning);
+    --color-this-darker: var(--color-warning-darker);
+}
+
+.this\:error {
+    --color-this-lighter: var(--color-error-lighter);
+    --color-this-light: var(--color-error-light);
+    --color-this: var(--color-error);
+    --color-this-darker: var(--color-error-darker);
+}
+
+/* ── Badge / Tag ──────────────────────────────────────────────────────────── */
+
+.badge-base {
+    @apply inline-flex items-center justify-center align-baseline leading-none font-medium tracking-wide;
+}
+
+.badge {
+    @apply rounded-sm px-2 py-1 text-xs;
+}
+
+/* ── Button ───────────────────────────────────────────────────────────────── */
+
+.btn-base {
+    @apply inline-flex cursor-pointer items-center justify-center text-center font-medium tracking-wide outline-hidden transition-all duration-200 focus:outline-hidden disabled:pointer-events-none disabled:select-none;
+}
+
+.btn {
+    @apply rounded-lg px-5 py-2 disabled:opacity-70;
+}
+
+/* ── Avatar ───────────────────────────────────────────────────────────────── */
+
+.avatar-display {
+    @apply rounded-full text-base;
+}
+
+.avatar-image {
+    @apply object-cover object-center;
+}
+
+.avatar-dot {
+    @apply size-3.5 border-2 border-white;
+}
+
+/* ── Table ────────────────────────────────────────────────────────────────── */
+
+.table.is-hoverable
+    > .table-tbody
+    > .table-tr:hover:not(.row-selected)
+    > .table-td,
+.table.is-zebra > .table-tbody > .table-tr:nth-child(even) > .table-td {
+    @apply bg-gray-100;
+}
+
+.table-td,
+.table-th {
+    @apply px-4 py-3 whitespace-nowrap sm:px-5;
+}
+
+.table-th {
+    @apply bg-[#E5E5E5] font-semibold text-gray-800 uppercase;
+}
+
+/* Users index table: slightly smaller text than the default text-sm body size. */
+.users-table-wrapper .users-table .table-td,
+.users-table-wrapper .users-table .table-th {
+    font-size: 0.8125rem !important;
+}
+
+/* Users index table: below desktop widths, shrink text and padding so rows
+   stay compact instead of growing taller as columns reflow. */
+@media (max-width: 1023px) {
+    .users-table-wrapper .users-table .table-td,
+    .users-table-wrapper .users-table .table-th {
+        font-size: 0.75rem !important;
+        padding: 0.5rem 0.625rem;
+    }
+}
+
+/* Users index table: from tablet widths and above, reflow columns to fit the
+   viewport instead of overflowing horizontally. Only below tablet width does
+   the table keep the nowrap + horizontal scroll behavior. */
+@media (min-width: 768px) {
+    .users-table-wrapper .users-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .users-table-wrapper .users-table .table-td,
+    .users-table-wrapper .users-table .table-th {
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+
+    .users-table-wrapper .table-td > div.flex > * {
+        min-width: 0;
+    }
+
+    /* Columns: name, phone, email, last_login_at, status, actions */
+    .users-table-wrapper .users-table th:nth-child(1),
+    .users-table-wrapper .users-table td:nth-child(1) {
+        width: 20%;
+    }
+
+    .users-table-wrapper .users-table th:nth-child(2),
+    .users-table-wrapper .users-table td:nth-child(2) {
+        width: 14%;
+    }
+
+    .users-table-wrapper .users-table th:nth-child(3),
+    .users-table-wrapper .users-table td:nth-child(3) {
+        width: 25%;
+    }
+
+    .users-table-wrapper .users-table th:nth-child(4),
+    .users-table-wrapper .users-table td:nth-child(4) {
+        width: 16%;
+    }
+
+    .users-table-wrapper .users-table th:nth-child(5),
+    .users-table-wrapper .users-table td:nth-child(5) {
+        width: 13%;
+    }
+
+    .users-table-wrapper .users-table th:nth-child(6),
+    .users-table-wrapper .users-table td:nth-child(6) {
+        width: 12%;
+    }
+}
+
+/* ── Pagination ───────────────────────────────────────────────────────────── */
+
+.pagination {
+    @apply inline-flex rounded-lg bg-gray-150 font-medium text-gray-700;
+}
+
+.pagination-control {
+    @apply flex h-8 min-w-[2rem] shrink-0 items-center justify-center rounded-lg px-2.5 leading-tight outline-hidden transition-colors;
+}
+
+.pagination-control-icon {
+    @apply aspect-square p-0!;
+}
+
+.pagination-icon {
+    @apply size-4.5;
+}
+
+/* ── Spinner ──────────────────────────────────────────────────────────────── */
+
+.spinner-base {
+    @apply inline-flex size-7;
+}
+
+.spinner {
+    @apply border-3;
+}
+
+.spinner.is-elastic {
+    animation-timing-function: var(--ease-elastic);
+}
+
+.ghost-spinner {
+    @apply rounded-full;
+}
+
+/* ── Form: input / select ────────────────────────────────────────────────── */
+
+.input-root,
+.input-wrapper {
+    @apply flex flex-col;
+}
+
+.form-input-base {
+    @apply block w-full appearance-none bg-transparent tracking-wide outline-hidden transition-colors duration-200 ease-in-out placeholder:font-light focus:outline-hidden disabled:select-none;
+}
+
+.form-input,
+.form-select {
+    @apply rounded-lg border border-transparent px-3 py-2 text-start text-gray-800 placeholder:font-light placeholder:text-gray-600;
+}
+
+/* ── Swap ─────────────────────────────────────────────────────────────────── */
+
+.swap .swap-on {
+    @apply opacity-0;
+}
+
+.swap.swap-active .swap-off {
+    @apply opacity-0;
+}
+
+.swap-active .swap-on {
+    @apply opacity-100;
+}
+
+.swap-rotate .swap-on {
+    @apply rotate-45;
+}
+
+.swap-rotate.swap-active .swap-off {
+    @apply -rotate-45;
+}
+
+.swap-rotate.swap-active .swap-on {
+    @apply rotate-0;
+}
+
+.swap-flip {
+    transform-style: preserve-3d;
+    perspective: 16em;
+}
+
+.swap-flip .swap-on {
+    transform: rotateY(180deg);
+    backface-visibility: hidden;
+    @apply opacity-100;
+}
+
+.swap-flip.swap-active .swap-off {
+    transform: rotateY(-180deg);
+    backface-visibility: hidden;
+    @apply opacity-100;
+}
+
+.swap-flip.swap-active .swap-on {
+    transform: rotateY(0deg);
+}

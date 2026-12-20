@@ -1,0 +1,205 @@
+/* ── Tag (shares Badge's base look) ──────────────────────────────────────── */
+
+.tag-base {
+    @apply inline-flex items-center justify-center align-baseline leading-none font-medium tracking-wide;
+}
+
+.tag {
+    @apply rounded-sm px-2 py-1 text-xs;
+}
+
+/* ── Mask (Avatar shapes) ─────────────────────────────────────────────────── */
+
+.mask {
+    @apply [mask-size:contain] [mask-position:center] [mask-repeat:no-repeat];
+}
+
+.mask.is-squircle {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' fill='none' viewbox='0 0 200 200'%3E%3Cpath fill='%23000' d='M100 0C20 0 0 20 0 100s20 100 100 100 100-20 100-100S180 0 100 0z'/%3E%3C/svg%3E");
+}
+
+/* ── Wave-textured gradient stat card (core dashboard) ───────────────────── */
+
+.stat-card-waves {
+    border-radius: 1rem;
+    background-image:
+        repeating-linear-gradient(
+            135deg,
+            rgba(255, 255, 255, 0.14) 0px,
+            rgba(255, 255, 255, 0.14) 1.5px,
+            transparent 1.5px,
+            transparent 16px
+        ),
+        linear-gradient(135deg, var(--stat-from), var(--stat-to));
+}
+
+/* ── Progress ─────────────────────────────────────────────────────────────── */
+
+.progress-rail {
+    @apply relative flex h-2 w-full overflow-hidden rounded-full [--p-from:translateX(-100%)] [--p-to:translateX(0)] rtl:[--p-from:translateX(100%)];
+}
+
+.progress.is-indeterminate {
+    @apply absolute inset-0 origin-[100%_50%] [--p-from:translateX(-100%)_scaleX(.1)] [--p-to:translateX(100%)_scaleX(1)] rtl:origin-[50%_100%] rtl:[--p-from:translateX(100%)_scaleX(.1)] rtl:[--p-to:translateX(-100%)_scaleX(1)];
+    animation-name: progress-increase;
+    animation-duration: 1.5s;
+    animation-timing-function: cubic-bezier(0.53, 0.21, 0.29, 0.67);
+    animation-iteration-count: infinite;
+}
+
+.progress.is-active::before {
+    @apply absolute inset-0 rounded-sm bg-white content-[''];
+    animation: progress-active 2s cubic-bezier(0.55, 0.2, 0.3, 0.67) infinite;
+}
+
+@keyframes progress-increase {
+    from {
+        transform: var(--p-from);
+    }
+    to {
+        transform: var(--p-to);
+    }
+}
+
+@keyframes progress-active {
+    0% {
+        opacity: 0.5;
+        transform: var(--p-from);
+    }
+    100% {
+        opacity: 0;
+        transform: var(--p-to);
+    }
+}
+
+/* ── Timeline ─────────────────────────────────────────────────────────────── */
+
+.timeline {
+    @apply [--timeline-line-width:1px] [--timeline-point-size:.75rem];
+}
+
+.timeline.line-space {
+    --timeline-line-space: 0.75rem;
+}
+
+.timeline-item {
+    @apply relative flex flex-1 pb-8;
+}
+
+.timeline-item-content-wrappper {
+    @apply flex-1 ltr:pl-4 sm:ltr:pl-8 rtl:pr-4 sm:rtl:pr-8;
+}
+
+.timeline-item-point {
+    @apply m-0 h-(--timeline-point-size) w-(--timeline-point-size);
+}
+
+.timeline-item {
+    @apply before:absolute before:inset-x-0 before:top-(--timeline-point-size) before:bottom-0 before:order-[-1] before:w-(--timeline-line-width) before:translate-x-[calc((var(--timeline-point-size)/2)-(var(--timeline-line-width)/2))] before:content-[''] rtl:before:-translate-x-[calc((var(--timeline-point-size)/2)-(var(--timeline-line-width)/2))];
+}
+
+.timeline-item:not(:last-child) {
+    @apply before:bg-gray-300;
+}
+
+.timeline-item:last-child {
+    @apply before:bg-linear-to-b before:from-gray-300 before:to-transparent;
+}
+
+.timeline-item:last-child {
+    @apply pb-0;
+}
+
+.timeline.line-space .timeline-item::before {
+    @apply top-[calc(var(--timeline-point-size)+var(--timeline-line-space))] bottom-(--timeline-line-space);
+}
+
+/* ── Circlebar ────────────────────────────────────────────────────────────── */
+
+.circlebar-wrapper {
+    vertical-align: middle;
+}
+
+.circlebar-active-path {
+    animation: circlebar-active 2s var(--ease-elastic) infinite;
+}
+
+@keyframes circlebar-active {
+    0% {
+        opacity: 0.5;
+        stroke-dashoffset: var(--dashoffset);
+    }
+
+    100% {
+        opacity: 0;
+        stroke-dashoffset: 0;
+    }
+}
+
+/* ── Orders table (dashboard) ─────────────────────────────────────────────── */
+
+/* Below desktop widths, shrink text and padding so rows stay compact instead
+   of growing taller as columns reflow. */
+@media (max-width: 1023px) {
+    .orders-table-wrapper .orders-table .table-td,
+    .orders-table-wrapper .orders-table .table-th {
+        font-size: 0.75rem !important;
+        padding: 0.5rem 0.625rem;
+    }
+}
+
+/* From tablet widths and above, reflow columns to fit the viewport instead of
+   overflowing horizontally, so the table never needs a scrollbar. */
+@media (min-width: 768px) {
+    .orders-table-wrapper .orders-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .orders-table-wrapper .orders-table .table-td,
+    .orders-table-wrapper .orders-table .table-th {
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+
+    .orders-table-wrapper .table-td > div.flex > * {
+        min-width: 0;
+    }
+
+    /* Columns: tracking number, order date, customer, total, payment, status, actions */
+    .orders-table-wrapper .orders-table th:nth-child(1),
+    .orders-table-wrapper .orders-table td:nth-child(1) {
+        width: 20%;
+    }
+
+    .orders-table-wrapper .orders-table th:nth-child(2),
+    .orders-table-wrapper .orders-table td:nth-child(2) {
+        width: 12%;
+    }
+
+    .orders-table-wrapper .orders-table th:nth-child(3),
+    .orders-table-wrapper .orders-table td:nth-child(3) {
+        width: 22%;
+    }
+
+    .orders-table-wrapper .orders-table th:nth-child(4),
+    .orders-table-wrapper .orders-table td:nth-child(4) {
+        width: 12%;
+    }
+
+    .orders-table-wrapper .orders-table th:nth-child(5),
+    .orders-table-wrapper .orders-table td:nth-child(5) {
+        width: 12%;
+    }
+
+    .orders-table-wrapper .orders-table th:nth-child(6),
+    .orders-table-wrapper .orders-table td:nth-child(6) {
+        width: 12%;
+    }
+
+    .orders-table-wrapper .orders-table th:nth-child(7),
+    .orders-table-wrapper .orders-table td:nth-child(7) {
+        width: 10%;
+    }
+}

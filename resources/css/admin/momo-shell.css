@@ -1,0 +1,50 @@
+/* MOMO's Cafe admin: the reference design's font, shared with the staff screens. */
+@font-face {
+    font-family: Figtree;
+    src: url('../../fonts/figtree.woff2') format('woff2');
+    font-weight: 300 900;
+    font-display: swap;
+}
+
+.momo-admin {
+    font-family:
+        Figtree, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+        'Yu Gothic UI', Meiryo, sans-serif;
+}
+
+.momo-ic {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* The reference palette: blue main ramp and cool grays, applied to every admin page. */
+.momo-admin {
+    --primary: #1f5fbf;
+    --color-primary: #1f5fbf;
+    --color-primary-50: #f2f7fd;
+    --color-primary-100: #e8f0fb;
+    --color-primary-200: #c9dbf5;
+    --color-primary-300: #94b7ea;
+    --color-primary-400: #4f86d6;
+    --color-primary-500: #2a6bcb;
+    --color-primary-600: #1f5fbf;
+    --color-primary-700: #184c99;
+    --color-primary-800: #143f7f;
+    --color-primary-900: #0f3063;
+    --color-primary-950: #0a2042;
+    --color-gray-50: #f8f9fa;
+    --color-gray-100: #f4f6f8;
+    --color-gray-150: #eef1f4;
+    --color-gray-200: #dadfe5;
+    --color-gray-300: #c5ccd4;
+    --color-gray-400: #8f99a4;
+    --color-gray-500: #6b7682;
+    --color-gray-600: #58636f;
+    --color-gray-700: #3b4550;
+    --color-gray-800: #1b222b;
+    --color-gray-900: #1b222b;
+    --color-gray-950: #11161c;
+}

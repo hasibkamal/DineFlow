@@ -1,0 +1,122 @@
+/* ── HTML & Body Base ────────────────────────────────────────────────────── */
+
+html {
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+    @apply h-full [-webkit-tap-highlight-color:transparent] [text-rendering:optimizeLegibility];
+}
+
+/* The scrollbar gutter above is always reserved, so the scroll-lock
+   libraries' own width compensation (margin-right) only double-shifts
+   content and causes a flicker when dialogs/sheets open or close. */
+html body[data-scroll-locked] {
+    margin-right: 0 !important;
+}
+
+body {
+    @apply h-full bg-gray-50 font-sans text-sm leading-5 text-gray-700 antialiased [text-rendering:optimizeLegibility];
+}
+
+[data-card-skin='bordered'] body {
+    @apply bg-white;
+}
+
+/* ── Transition Utility ──────────────────────────────────────────────────── */
+
+.transition-content {
+    @apply [transition-property:padding-left,padding-right,margin-left,margin-right] duration-[.25s] ease-out;
+}
+
+/* ── Sidebar Toggle Button ───────────────────────────────────────────────── */
+
+.sidebar-toggle-btn span {
+    @apply h-[2px] w-5 translate-x-0 bg-current transition-all duration-[.25s] ease-in-out;
+}
+
+.sidebar-toggle-btn span:nth-child(2) {
+    @apply w-3;
+}
+
+.sidebar-toggle-btn.active span {
+    @apply ml-2 w-[11px] -translate-x-2;
+}
+
+.sidebar-toggle-btn.active span:nth-child(1) {
+    @apply -rotate-45 rtl:rotate-45;
+}
+
+.sidebar-toggle-btn.active span:nth-child(2) {
+    @apply hidden;
+}
+
+.sidebar-toggle-btn.active span:nth-child(3) {
+    @apply rotate-45 rtl:-rotate-45;
+}
+
+/* ── Headless UI Portal Root ─────────────────────────────────────────────── */
+#headlessui-portal-root {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+}
+
+#headlessui-portal-root [data-headlessui-portal] {
+    pointer-events: auto;
+}
+
+/* ── Scrollbar Utilities ─────────────────────────────────────────────────── */
+
+.hide-scrollbar::-webkit-scrollbar {
+    @apply hidden;
+}
+
+.hide-scrollbar {
+    @apply [scrollbar-width:none] [-ms-overflow-style:none];
+}
+
+@supports selector(::-webkit-scrollbar) {
+    .custom-scrollbar {
+        @apply [--margin-scroll:0px] [--scrollbar-size:.25rem];
+    }
+
+    .custom-scrollbar::-webkit-scrollbar {
+        @apply size-(--scrollbar-size);
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        @apply bg-gray-300/80 bg-clip-content;
+        border-left: var(--margin-scroll) solid transparent;
+        border-right: var(--margin-scroll) solid transparent;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        @apply bg-gray-400;
+    }
+}
+
+/* ── Scroll Shadow ───────────────────────────────────────────────────────── */
+
+[data-top-scroll='true'] {
+    @apply [mask-image:linear-gradient(0deg,#000_calc(100%_-_var(--scroll-shadow-size,2.5rem)),transparent)];
+}
+
+[data-bottom-scroll='true'] {
+    @apply [mask-image:linear-gradient(180deg,#000_calc(100%_-_var(--scroll-shadow-size,2.5rem)),transparent)];
+}
+
+[data-top-bottom-scroll='true'] {
+    @apply [mask-image:linear-gradient(#000,#000,transparent_0,#000_var(--scroll-shadow-size,2.5rem),#000_calc(100%_-_var(--scroll-shadow-size,2.5rem)),transparent)];
+}
+
+[data-left-scroll='true'] {
+    @apply [mask-image:linear-gradient(270deg,#000_calc(100%_-_var(--scroll-shadow-size,2.5rem)),transparent)];
+}
+
+[data-right-scroll='true'] {
+    @apply [mask-image:linear-gradient(90deg,#000_calc(100%_-_var(--scroll-shadow-size,2.5rem)),transparent)];
+}
+
+[data-left-right-scroll='true'] {
+    @apply [mask-image:linear-gradient(to_right,#000,#000,transparent_0,#000_var(--scroll-shadow-size),#000_calc(100%_-_var(--scroll-shadow-size)),transparent)];
+}

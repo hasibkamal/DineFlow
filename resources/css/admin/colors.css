@@ -1,0 +1,177 @@
+/* ── Light Theme Variants ────────────────────────────────────────────────── */
+
+[data-theme-light='slate'] {
+    --color-gray-50: var(--color-slate-50);
+    --color-gray-100: var(--color-slate-100);
+    --color-gray-150: #e9eef5;
+    --color-gray-200: var(--color-slate-200);
+    --color-gray-300: var(--color-slate-300);
+    --color-gray-400: var(--color-slate-400);
+    --color-gray-500: var(--color-slate-500);
+    --color-gray-600: var(--color-slate-600);
+    --color-gray-700: var(--color-slate-700);
+    --color-gray-800: var(--color-slate-800);
+    --color-gray-900: var(--color-slate-900);
+    --color-gray-950: var(--color-slate-950);
+}
+
+[data-theme-light='gray'] {
+    --color-gray-50: var(--color-gray-50);
+    --color-gray-100: var(--color-gray-100);
+    --color-gray-150: #ebedf0;
+    --color-gray-200: var(--color-gray-200);
+    --color-gray-300: var(--color-gray-300);
+    --color-gray-400: var(--color-gray-400);
+    --color-gray-500: var(--color-gray-500);
+    --color-gray-600: var(--color-gray-600);
+    --color-gray-700: var(--color-gray-700);
+    --color-gray-800: var(--color-gray-800);
+    --color-gray-900: var(--color-gray-900);
+    --color-gray-950: var(--color-gray-950);
+}
+
+[data-theme-light='neutral'] {
+    --color-gray-50: var(--color-neutral-50);
+    --color-gray-100: var(--color-neutral-100);
+    --color-gray-150: #ededed;
+    --color-gray-200: var(--color-neutral-200);
+    --color-gray-300: var(--color-neutral-300);
+    --color-gray-400: var(--color-neutral-400);
+    --color-gray-500: var(--color-neutral-500);
+    --color-gray-600: var(--color-neutral-600);
+    --color-gray-700: var(--color-neutral-700);
+    --color-gray-800: var(--color-neutral-800);
+    --color-gray-900: var(--color-neutral-900);
+    --color-gray-950: var(--color-neutral-950);
+}
+
+/* ── Brand: electric teal accent ─────────────────────────────────────────── */
+
+/*
+ * The logo pairs a navy/royal blue (the gear and "P") with an electric teal
+ * (the swoosh and "S", #02bdbb). Navy is the primary ramp below
+ * (`data-theme-primary='navy'`); teal is exposed as `electric-*` utilities
+ * (bg-electric-500, from-electric-400, …) for accents and highlights.
+ */
+@theme {
+    --color-electric-50: #e7fcfb;
+    --color-electric-100: #c5f6f3;
+    --color-electric-200: #8eede8;
+    --color-electric-300: #4fe0db;
+    --color-electric-400: #1ccfcb;
+    --color-electric-500: #02bdbb;
+    --color-electric-600: #029ea3;
+    --color-electric-700: #037e86;
+    --color-electric-800: #08646c;
+    --color-electric-900: #0b5259;
+    --color-electric-950: #02353b;
+}
+
+/* ── Primary Color Variants ──────────────────────────────────────────────── */
+
+/* Brand default: navy, sampled from the logo (600 = gear navy #01328a). */
+[data-theme-primary='navy'] {
+    --primary: #01328a;
+    --color-primary-50: #eef3fc;
+    --color-primary-100: #d9e4f8;
+    --color-primary-200: #b6cbf1;
+    --color-primary-300: #84a7e6;
+    --color-primary-400: #3a6fd0;
+    --color-primary-500: #0245ae;
+    --color-primary-600: #01328a;
+    --color-primary-700: #002a79;
+    --color-primary-800: #00215f;
+    --color-primary-900: #001a4b;
+    --color-primary-950: #000f2e;
+}
+
+
+[data-theme-primary='indigo'] {
+    --primary: var(--color-indigo-600);
+    --color-primary-50: var(--color-indigo-50);
+    --color-primary-100: var(--color-indigo-100);
+    --color-primary-200: var(--color-indigo-200);
+    --color-primary-300: var(--color-indigo-300);
+    --color-primary-400: var(--color-indigo-400);
+    --color-primary-500: var(--color-indigo-500);
+    --color-primary-600: var(--color-indigo-600);
+    --color-primary-700: var(--color-indigo-700);
+    --color-primary-800: var(--color-indigo-800);
+    --color-primary-900: var(--color-indigo-900);
+    --color-primary-950: var(--color-indigo-950);
+}
+
+[data-theme-primary='blue'] {
+    --primary: var(--color-blue-600);
+    --color-primary-50: var(--color-blue-50);
+    --color-primary-100: var(--color-blue-100);
+    --color-primary-200: var(--color-blue-200);
+    --color-primary-300: var(--color-blue-300);
+    --color-primary-400: var(--color-blue-400);
+    --color-primary-500: var(--color-blue-500);
+    --color-primary-600: var(--color-blue-600);
+    --color-primary-700: var(--color-blue-700);
+    --color-primary-800: var(--color-blue-800);
+    --color-primary-900: var(--color-blue-900);
+    --color-primary-950: var(--color-blue-950);
+}
+
+[data-theme-primary='green'] {
+    --primary: var(--color-green-600);
+    --color-primary-50: var(--color-green-50);
+    --color-primary-100: var(--color-green-100);
+    --color-primary-200: var(--color-green-200);
+    --color-primary-300: var(--color-green-300);
+    --color-primary-400: var(--color-green-400);
+    --color-primary-500: var(--color-green-500);
+    --color-primary-600: var(--color-green-600);
+    --color-primary-700: var(--color-green-700);
+    --color-primary-800: var(--color-green-800);
+    --color-primary-900: var(--color-green-900);
+    --color-primary-950: var(--color-green-950);
+}
+
+[data-theme-primary='amber'] {
+    --primary: #f59e47;
+    --color-primary-50: var(--color-amber-50);
+    --color-primary-100: var(--color-amber-100);
+    --color-primary-200: var(--color-amber-300);
+    --color-primary-300: var(--color-amber-300);
+    --color-primary-400: var(--color-amber-400);
+    --color-primary-500: var(--color-amber-500);
+    --color-primary-600: #f59e47;
+    --color-primary-700: var(--color-amber-700);
+    --color-primary-800: var(--color-amber-800);
+    --color-primary-900: var(--color-amber-900);
+    --color-primary-950: var(--color-amber-950);
+}
+
+[data-theme-primary='purple'] {
+    --primary: var(--color-purple-600);
+    --color-primary-50: var(--color-purple-50);
+    --color-primary-100: var(--color-purple-100);
+    --color-primary-200: var(--color-purple-200);
+    --color-primary-300: var(--color-purple-300);
+    --color-primary-400: var(--color-purple-400);
+    --color-primary-500: var(--color-purple-500);
+    --color-primary-600: var(--color-purple-600);
+    --color-primary-700: var(--color-purple-700);
+    --color-primary-800: var(--color-purple-800);
+    --color-primary-900: var(--color-purple-900);
+    --color-primary-950: var(--color-purple-950);
+}
+
+[data-theme-primary='rose'] {
+    --primary: var(--color-rose-600);
+    --color-primary-50: var(--color-rose-50);
+    --color-primary-100: var(--color-rose-100);
+    --color-primary-200: var(--color-rose-200);
+    --color-primary-300: var(--color-rose-300);
+    --color-primary-400: var(--color-rose-400);
+    --color-primary-500: var(--color-rose-500);
+    --color-primary-600: var(--color-rose-600);
+    --color-primary-700: var(--color-rose-700);
+    --color-primary-800: var(--color-rose-800);
+    --color-primary-900: var(--color-rose-900);
+    --color-primary-950: var(--color-rose-950);
+}

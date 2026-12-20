@@ -1,0 +1,212 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+
+@import './admin/layout.css';
+@import './admin/base.css';
+@import './admin/tooltip.css';
+@import './admin/momo-shell.css';
+@import './admin/users.css' layer(components);
+@import './admin/stepper.css' layer(components);
+@import './admin/categories.css' layer(components);
+@import './admin/sub-categories.css' layer(components);
+@import './admin/products.css' layer(components);
+@import './admin/orders.css' layer(components);
+@import './admin/dashboard.css' layer(components);
+@import './admin/rich-text-editor.css' layer(components);
+@import './admin/credit-accounts.css' layer(components);
+@import './admin/credit-transactions.css' layer(components);
+@import './admin/credit-account-panels.css' layer(components);
+
+@source '../views';
+@source not '../../node_modules';
+@source not '../build';
+
+@theme {
+    --radius-lg: var(--radius);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: calc(var(--radius) - 4px);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+
+    --color-primary: var(--color-primary-600, var(--primary));
+    --color-primary-foreground: var(--primary-foreground);
+
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --destructive-foreground: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.87 0 0);
+    --chart-1: oklch(0.646 0.222 41.116);
+    --chart-2: oklch(0.6 0.118 184.704);
+    --chart-3: oklch(0.398 0.07 227.392);
+    --chart-4: oklch(0.828 0.189 84.429);
+    --chart-5: oklch(0.769 0.188 70.08);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.87 0 0);
+}
+
+@import './admin/colors.css';
+
+/*
+ * Storefront (frontend) theme — scoped to `.frontend-root` (the FrontendLayout
+ * wrapper) so the admin/dashboard theme is never affected. Matches the
+ * react-kachabazar storefront: light-gray page background (#f0f1f2) plus the
+ * navy brand primary (#01328a), which is supplied via `data-theme-primary="navy"`.
+ */
+.frontend-root {
+    --background: #f0f1f2;
+    --ring: rgb(2 69 174 / 0.45);
+    background-color: #f0f1f2;
+}
+
+/*
+ * Force every storefront canvas element (`bg-background`) to the light-gray
+ * page color directly, so it does not depend on CSS-variable inheritance
+ * resolving through Tailwind's `--color-background` chain. Product/category
+ * cards intentionally use `bg-white`, so they are unaffected.
+ */
+.frontend-root.bg-background,
+.frontend-root .bg-background {
+    background-color: #f0f1f2;
+}
+
+body:has(.frontend-root) {
+    background-color: #f0f1f2;
+    height: auto;
+    min-height: 100%;
+}
+
+/* `min-h-full` on #app (admin layout rule) no longer resolves against an
+   auto-height body, so keep the storefront filling short viewports explicitly. */
+body:has(.frontend-root) #app {
+    min-height: 100vh;
+}
+
+/* That same admin rule makes #app a grid, so `.frontend-root` is a grid item and
+   picks up `min-width: auto` — its automatic minimum size becomes the min-content
+   width of the whole storefront. One wide descendant (a rich-text table carrying a
+   `min-width`, a long unbroken string) then inflates the root past the viewport and
+   the entire page gets a horizontal scrollbar, instead of that one descendant
+   scrolling inside its own `overflow-x-auto` wrapper. `overflow` on the wrapper does
+   NOT prevent this: it zeroes the automatic minimum size of a flex/grid *item*, not a
+   box's min-content contribution to plain block ancestors. Pinning the grid item to
+   `min-width: 0` is what lets those inner scroll containers do their job. */
+body:has(.frontend-root) .frontend-root {
+    min-width: 0;
+}
+
+html body:has(.frontend-root)[data-scroll-locked] {
+    overflow: visible !important;
+}
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-gray-200, currentColor);
+    }
+}
+
+/* Tailwind's preflight resets native buttons to `cursor: default` instead of
+   the browser's old `pointer`. Restore `pointer` app-wide for every clickable
+   button-like element, but not disabled ones. */
+@layer base {
+    button:not(:disabled),
+    [type='button']:not(:disabled),
+    [type='submit']:not(:disabled),
+    [type='reset']:not(:disabled),
+    [role='button']:not([aria-disabled='true']) {
+        cursor: pointer;
+    }
+}
+
+/* Storefront long-word safety net.
+ *
+ * Catalogue product names are not prose: they are strings like
+ * `M12X1.5-SS316L-HEXBOLT-DIN933-A2-70` or a 90-character supplier title with no
+ * spaces near where the line has to break. With the default `overflow-wrap: normal`
+ * such a token has no soft wrap opportunity at all, so it renders as one long line
+ * that spills straight out of its card / cell / modal — `line-clamp-*` does not help,
+ * because clamping limits how many lines are shown, not how wide one line may get.
+ *
+ * `overflow-wrap` is inherited, so declaring it once on the storefront's body covers
+ * every descendant, including the Headless UI dialogs and the category flyout that
+ * `createPortal` into `document.body` outside `.frontend-root`. Admin pages never
+ * match the `:has()` guard, so their layout is untouched.
+ *
+ * `break-word` (not `anywhere`) is deliberate here: it only breaks a word that would
+ * otherwise overflow, and it leaves min-content sizing alone, so no flex/grid track,
+ * button or badge collapses to one character per line because of this rule. Elements
+ * that also need the narrower min-content — a product name inside a flex/grid item
+ * that would otherwise inflate the track — opt in with `wrap-anywhere` at the call
+ * site. It lives in `@layer base` so any `wrap-*` utility still wins.
+ */
+@layer base {
+    body:has(.frontend-root) {
+        overflow-wrap: break-word;
+    }
+}

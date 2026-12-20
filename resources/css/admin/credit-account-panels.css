@@ -1,0 +1,89 @@
+/* Credit account show page: Transactions/Collections panels sit at 50% width side by
+   side from `lg` (1024px) up — laptops and desktops. There both tables reflow to fit
+   their column, so a horizontal scrollbar never appears. Below that (tablets and
+   phones) they keep the default nowrap and scroll horizontally in their wrapper:
+   reflowing at those widths squeezes four columns into a phone and wraps every
+   header and status badge letter by letter. */
+.account-transactions-table-wrapper .account-transactions-table,
+.account-collections-table-wrapper .account-collections-table {
+    font-size: 0.8125rem;
+}
+
+@media (max-width: 1023px) {
+    .account-transactions-table-wrapper .account-transactions-table,
+    .account-collections-table-wrapper .account-collections-table {
+        font-size: 0.75rem;
+    }
+
+    .account-transactions-table-wrapper .table-td,
+    .account-transactions-table-wrapper .table-th,
+    .account-collections-table-wrapper .table-td,
+    .account-collections-table-wrapper .table-th {
+        padding: 0.5rem 0.625rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    .account-transactions-table-wrapper .account-transactions-table,
+    .account-collections-table-wrapper .account-collections-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .account-transactions-table-wrapper .table-td,
+    .account-transactions-table-wrapper .table-th,
+    .account-collections-table-wrapper .table-td,
+    .account-collections-table-wrapper .table-th {
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+
+    .account-transactions-table-wrapper .table-td > div.flex > *,
+    .account-collections-table-wrapper .table-td > div.flex > * {
+        min-width: 0;
+    }
+
+    /* Columns: amount, date, status, actions — kept identical to the collections
+       panel below so the two tables line up when shown side by side. */
+    .account-transactions-table-wrapper .account-transactions-table th:nth-child(1),
+    .account-transactions-table-wrapper .account-transactions-table td:nth-child(1) {
+        width: 30%;
+    }
+
+    .account-transactions-table-wrapper .account-transactions-table th:nth-child(2),
+    .account-transactions-table-wrapper .account-transactions-table td:nth-child(2) {
+        width: 24%;
+    }
+
+    .account-transactions-table-wrapper .account-transactions-table th:nth-child(3),
+    .account-transactions-table-wrapper .account-transactions-table td:nth-child(3) {
+        width: 22%;
+    }
+
+    .account-transactions-table-wrapper .account-transactions-table th:nth-child(4),
+    .account-transactions-table-wrapper .account-transactions-table td:nth-child(4) {
+        width: 24%;
+    }
+
+    /* Columns: amount, date, status, actions */
+    .account-collections-table-wrapper .account-collections-table th:nth-child(1),
+    .account-collections-table-wrapper .account-collections-table td:nth-child(1) {
+        width: 30%;
+    }
+
+    .account-collections-table-wrapper .account-collections-table th:nth-child(2),
+    .account-collections-table-wrapper .account-collections-table td:nth-child(2) {
+        width: 24%;
+    }
+
+    .account-collections-table-wrapper .account-collections-table th:nth-child(3),
+    .account-collections-table-wrapper .account-collections-table td:nth-child(3) {
+        width: 22%;
+    }
+
+    .account-collections-table-wrapper .account-collections-table th:nth-child(4),
+    .account-collections-table-wrapper .account-collections-table td:nth-child(4) {
+        width: 24%;
+    }
+}

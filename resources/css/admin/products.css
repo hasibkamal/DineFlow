@@ -1,0 +1,77 @@
+/* Products index table: slightly smaller text than the default text-sm body size. */
+.products-table-wrapper .products-table .table-td,
+.products-table-wrapper .products-table .table-th {
+    font-size: 0.8125rem !important;
+}
+
+/* Products index table: below desktop widths, shrink text and padding so rows
+   stay compact instead of growing taller as columns reflow. */
+@media (max-width: 1023px) {
+    .products-table-wrapper .products-table .table-td,
+    .products-table-wrapper .products-table .table-th {
+        font-size: 0.75rem !important;
+        padding: 0.5rem 0.625rem;
+    }
+}
+
+/* Products index table: from tablet widths and above, reflow columns to fit the
+   viewport instead of overflowing horizontally. Only below tablet width does
+   the table keep the nowrap + horizontal scroll behavior. */
+@media (min-width: 768px) {
+    .products-table-wrapper .products-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .products-table-wrapper .products-table .table-td,
+    .products-table-wrapper .products-table .table-th {
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+
+    .products-table-wrapper .table-td > div.flex > * {
+        min-width: 0;
+    }
+
+    /* Columns: name, category, sub_category, variants, price, sort_order, status, actions */
+    .products-table-wrapper .products-table th:nth-child(1),
+    .products-table-wrapper .products-table td:nth-child(1) {
+        width: 26%;
+    }
+
+    .products-table-wrapper .products-table th:nth-child(2),
+    .products-table-wrapper .products-table td:nth-child(2) {
+        width: 14%;
+    }
+
+    .products-table-wrapper .products-table th:nth-child(3),
+    .products-table-wrapper .products-table td:nth-child(3) {
+        width: 14%;
+    }
+
+    .products-table-wrapper .products-table th:nth-child(4),
+    .products-table-wrapper .products-table td:nth-child(4) {
+        width: 8%;
+    }
+
+    .products-table-wrapper .products-table th:nth-child(5),
+    .products-table-wrapper .products-table td:nth-child(5) {
+        width: 12%;
+    }
+
+    .products-table-wrapper .products-table th:nth-child(6),
+    .products-table-wrapper .products-table td:nth-child(6) {
+        width: 7%;
+    }
+
+    .products-table-wrapper .products-table th:nth-child(7),
+    .products-table-wrapper .products-table td:nth-child(7) {
+        width: 11%;
+    }
+
+    .products-table-wrapper .products-table th:nth-child(8),
+    .products-table-wrapper .products-table td:nth-child(8) {
+        width: 8%;
+    }
+}

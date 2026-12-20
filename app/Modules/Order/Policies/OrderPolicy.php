@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Modules\Order\Policies;
+
+use App\Models\User;
+use App\Modules\Order\Enums\OrderPermission;
+use App\Modules\Order\Models\Order;
+use App\Modules\User\Enums\UserType;
+
+class OrderPolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return $user->can(OrderPermission::OrderView->value);
+    }
+
+    public function view(User $user, Order $order): bool
+    {
+        return $user->can(OrderPermission::OrderView->value);
+    }
+
+    /**
+     * Staff (core users) take orders on the staff ordering screen.
+     */
+    public function create(User $user): bool
+    {
+        return $user->type === UserType::Core;
+    }
+
+    public function update(User $user, Order $order): bool
+    {
+        return $user->can(OrderPermission::OrderEdit->value);
+    }
+
+    public function delete(User $user, Order $order): bool
+    {
+        return $user->can(OrderPermission::OrderDelete->value);
+    }
+
+    public function restore(User $user, Order $order): bool
+    {
+        return $user->can(OrderPermission::OrderDelete->value);
+    }
+
+    public function forceDelete(User $user, Order $order): bool
+    {
+        return $user->can(OrderPermission::OrderDelete->value);
+    }
+
+    public function requestPrint(User $user, Order $order): bool
+    {
+        return $user->can(OrderPermission::OrderEdit->value);
+    }
+}

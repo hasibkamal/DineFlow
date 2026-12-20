@@ -1,0 +1,96 @@
+.steps {
+    --line: 0.25rem;
+    --size: 2rem;
+    --space: 0.5rem;
+    display: flex;
+    align-items: flex-start;
+}
+
+.steps .step {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    text-align: center;
+    overflow-wrap: break-word;
+}
+
+.steps .step .step-header {
+    position: relative;
+    margin: 0 auto 0.5rem;
+    height: var(--size);
+    width: var(--size);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.steps .step:not(:last-child)::before {
+    content: '';
+    position: relative;
+    order: -1;
+    top: calc(var(--size) / 2 + var(--line) / 2);
+    height: var(--line);
+    width: calc(100% - var(--size) - calc(var(--space) * 2));
+    margin-inline: calc(var(--space) + var(--size) / 2);
+    border-radius: 999px;
+}
+
+@media (min-width: 640px) {
+    .steps {
+        flex-direction: column;
+    }
+
+    .steps .step {
+        flex-direction: row;
+        align-items: center;
+        position: relative;
+        padding-bottom: 2rem;
+    }
+
+    .steps .step .step-header {
+        margin: 0;
+    }
+
+    .steps .step h3 {
+        margin-inline-start: 1rem;
+        text-align: start;
+    }
+
+    .steps .step:not(:last-child)::before {
+        position: absolute;
+        order: 0;
+        top: calc(var(--size) + var(--space));
+        bottom: var(--space);
+        left: calc(var(--size) / 2 - var(--line) / 2);
+        height: auto;
+        width: var(--line);
+        margin-inline: 0;
+    }
+}
+
+/* Forces the row layout (the default below 640px) at every breakpoint,
+   for callers that always want the stepper as a top row, e.g. inside a
+   narrow modal where a side rail would not have room to breathe. */
+.steps.steps-horizontal {
+    flex-direction: row;
+}
+
+.steps.steps-horizontal .step {
+    position: relative;
+    flex-direction: column;
+    padding-bottom: 0;
+}
+
+.steps.steps-horizontal .step .step-header {
+    margin: 0 auto 0.5rem;
+}
+
+.steps.steps-horizontal .step h3 {
+    margin-inline-start: 0;
+    text-align: center;
+}
+
+.steps.steps-horizontal .step:not(:last-child)::before {
+    display: none;
+}

@@ -1,0 +1,62 @@
+/* Categories index table: slightly smaller text than the default text-sm body size. */
+.categories-table-wrapper .categories-table .table-td,
+.categories-table-wrapper .categories-table .table-th {
+    font-size: 0.8125rem !important;
+}
+
+/* Categories index table: below desktop widths, shrink text and padding so rows
+   stay compact instead of growing taller as columns reflow. */
+@media (max-width: 1023px) {
+    .categories-table-wrapper .categories-table .table-td,
+    .categories-table-wrapper .categories-table .table-th {
+        font-size: 0.75rem !important;
+        padding: 0.5rem 0.625rem;
+    }
+}
+
+/* Categories index table: from tablet widths and above, reflow columns to fit the
+   viewport instead of overflowing horizontally. Only below tablet width does
+   the table keep the nowrap + horizontal scroll behavior. */
+@media (min-width: 768px) {
+    .categories-table-wrapper .categories-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .categories-table-wrapper .categories-table .table-td,
+    .categories-table-wrapper .categories-table .table-th {
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+
+    .categories-table-wrapper .table-td > div.flex > * {
+        min-width: 0;
+    }
+
+    /* Columns: name, status, featured, sort, actions */
+    .categories-table-wrapper .categories-table th:nth-child(1),
+    .categories-table-wrapper .categories-table td:nth-child(1) {
+        width: 48%;
+    }
+
+    .categories-table-wrapper .categories-table th:nth-child(2),
+    .categories-table-wrapper .categories-table td:nth-child(2) {
+        width: 15%;
+    }
+
+    .categories-table-wrapper .categories-table th:nth-child(3),
+    .categories-table-wrapper .categories-table td:nth-child(3) {
+        width: 13%;
+    }
+
+    .categories-table-wrapper .categories-table th:nth-child(4),
+    .categories-table-wrapper .categories-table td:nth-child(4) {
+        width: 10%;
+    }
+
+    .categories-table-wrapper .categories-table th:nth-child(5),
+    .categories-table-wrapper .categories-table td:nth-child(5) {
+        width: 14%;
+    }
+}

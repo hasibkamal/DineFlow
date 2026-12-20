@@ -1,0 +1,73 @@
+/* Credit accounts index table: slightly smaller text than the default text-sm body size. */
+.accounts-table-wrapper .accounts-table .table-td,
+.accounts-table-wrapper .accounts-table .table-th {
+    font-size: 0.8125rem !important;
+}
+
+/* Credit accounts index table: below desktop widths, shrink text and padding so
+   rows stay compact instead of growing taller as columns reflow. */
+@media (max-width: 1023px) {
+    .accounts-table-wrapper .accounts-table .table-td,
+    .accounts-table-wrapper .accounts-table .table-th {
+        font-size: 0.75rem !important;
+        padding: 0.5rem 0.625rem;
+    }
+}
+
+/* Credit accounts index table: from tablet widths and above, reflow columns to fit
+   the viewport instead of overflowing horizontally. Only below tablet width does
+   the table keep the nowrap + horizontal scroll behavior. */
+@media (min-width: 768px) {
+    .accounts-table-wrapper .accounts-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .accounts-table-wrapper .accounts-table .table-td,
+    .accounts-table-wrapper .accounts-table .table-th {
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+
+    .accounts-table-wrapper .table-td > div.flex > * {
+        min-width: 0;
+    }
+
+    /* Columns: name, credit_limit, available_limit, outstanding_amount,
+       credit_period_days, status, actions */
+    .accounts-table-wrapper .accounts-table th:nth-child(1),
+    .accounts-table-wrapper .accounts-table td:nth-child(1) {
+        width: 22%;
+    }
+
+    .accounts-table-wrapper .accounts-table th:nth-child(2),
+    .accounts-table-wrapper .accounts-table td:nth-child(2) {
+        width: 14%;
+    }
+
+    .accounts-table-wrapper .accounts-table th:nth-child(3),
+    .accounts-table-wrapper .accounts-table td:nth-child(3) {
+        width: 14%;
+    }
+
+    .accounts-table-wrapper .accounts-table th:nth-child(4),
+    .accounts-table-wrapper .accounts-table td:nth-child(4) {
+        width: 15%;
+    }
+
+    .accounts-table-wrapper .accounts-table th:nth-child(5),
+    .accounts-table-wrapper .accounts-table td:nth-child(5) {
+        width: 13%;
+    }
+
+    .accounts-table-wrapper .accounts-table th:nth-child(6),
+    .accounts-table-wrapper .accounts-table td:nth-child(6) {
+        width: 12%;
+    }
+
+    .accounts-table-wrapper .accounts-table th:nth-child(7),
+    .accounts-table-wrapper .accounts-table td:nth-child(7) {
+        width: 10%;
+    }
+}

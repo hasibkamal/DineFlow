@@ -1,0 +1,67 @@
+/* Credit transactions index table: slightly smaller text than the default text-sm body size. */
+.transactions-table-wrapper .transactions-table .table-td,
+.transactions-table-wrapper .transactions-table .table-th {
+    font-size: 0.8125rem !important;
+}
+
+/* Credit transactions index table: below desktop widths, shrink text and padding so
+   rows stay compact instead of growing taller as columns reflow. */
+@media (max-width: 1023px) {
+    .transactions-table-wrapper .transactions-table .table-td,
+    .transactions-table-wrapper .transactions-table .table-th {
+        font-size: 0.75rem !important;
+        padding: 0.5rem 0.625rem;
+    }
+}
+
+/* Credit transactions index table: from tablet widths and above, reflow columns to
+   fit the viewport instead of overflowing horizontally. Only below tablet width does
+   the table keep the nowrap + horizontal scroll behavior. */
+@media (min-width: 768px) {
+    .transactions-table-wrapper .transactions-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .transactions-table-wrapper .transactions-table .table-td,
+    .transactions-table-wrapper .transactions-table .table-th {
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+
+    .transactions-table-wrapper .table-td > div.flex > * {
+        min-width: 0;
+    }
+
+    /* Columns: account, transaction_date, due_date, reference_no, status, actions */
+    .transactions-table-wrapper .transactions-table th:nth-child(1),
+    .transactions-table-wrapper .transactions-table td:nth-child(1) {
+        width: 26%;
+    }
+
+    .transactions-table-wrapper .transactions-table th:nth-child(2),
+    .transactions-table-wrapper .transactions-table td:nth-child(2) {
+        width: 15%;
+    }
+
+    .transactions-table-wrapper .transactions-table th:nth-child(3),
+    .transactions-table-wrapper .transactions-table td:nth-child(3) {
+        width: 15%;
+    }
+
+    .transactions-table-wrapper .transactions-table th:nth-child(4),
+    .transactions-table-wrapper .transactions-table td:nth-child(4) {
+        width: 18%;
+    }
+
+    .transactions-table-wrapper .transactions-table th:nth-child(5),
+    .transactions-table-wrapper .transactions-table td:nth-child(5) {
+        width: 14%;
+    }
+
+    .transactions-table-wrapper .transactions-table th:nth-child(6),
+    .transactions-table-wrapper .transactions-table td:nth-child(6) {
+        width: 12%;
+    }
+}
