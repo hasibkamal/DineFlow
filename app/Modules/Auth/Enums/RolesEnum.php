@@ -5,21 +5,20 @@ namespace App\Modules\Auth\Enums;
 use App\Modules\User\Enums\UserType;
 
 /**
- * Application roles enumeration.
+ * Application roles, grouped by the {@see UserType} they belong to.
  *
- * Centralized role definitions for the entire ERP application, grouped by
- * the {@see UserType} they belong to. Case values are the exact strings
- * stored in `roles.name`; since the "Sales Manager"/"Sales Executive"/
- * "Accounts Officer" titles are shared by Core staff and Vendor portal
- * users, the Vendor-side cases are prefixed to stay unique — Spatie
- * resolves roles by name + guard only, ignoring the `type` column.
+ * Case values are the exact strings stored in `roles.name`. Super Admin,
+ * Developer and Manager are admin roles; Staff is the staff role.
  */
 enum RolesEnum: string
 {
-    // Core roles
+    // Admin roles
     case SuperAdmin = 'Super Admin';
     case Developer = 'Developer';
-    case Admin = 'Admin';
+    case Manager = 'Manager';
+
+    // Staff roles
+    case Staff = 'Staff';
 
     /**
      * Get all available role values.
@@ -45,14 +44,23 @@ enum RolesEnum: string
     }
 
     /**
+     * Roles that only Super Admin and Developer may give, and that the users list never changes.
+     *
+     * @return array<int, string>
+     */
+    public static function protectedValues(): array
+    {
+        return [self::SuperAdmin->value, self::Developer->value];
+    }
+
+    /**
      * The user type this role belongs to.
      */
     public function type(): UserType
     {
         return match ($this) {
-            self::SuperAdmin => UserType::Core,
-            self::Developer => UserType::Core,
-            self::Admin => UserType::Core,
+            self::SuperAdmin, self::Developer, self::Manager => UserType::Admin,
+            self::Staff => UserType::Staff,
         };
     }
 }

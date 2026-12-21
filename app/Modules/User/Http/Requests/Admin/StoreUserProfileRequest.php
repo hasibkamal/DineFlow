@@ -18,6 +18,7 @@ class StoreUserProfileRequest extends FormRequest
     {
         return [
             // users table
+            // Admin or staff; the user gets that type's role (Manager or Staff).
             'user_type' => ['required', 'string', Rule::enum(UserType::class)],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],

@@ -10,15 +10,16 @@ Every authenticated route group additionally runs the `check` middleware, which 
 
 ## Roles
 
-Only core roles exist. The `Role` model (`app/Modules/Auth/Models/Role.php`) extends Spatie's `Role` and adds a `type` column; `RolesEnum::type()` maps every role to `UserType::Core`.
+There are two user types (`UserType`: `admin`, `staff`), and every role belongs to one of them. The `Role` model (`app/Modules/Auth/Models/Role.php`) extends Spatie's `Role` and adds a `type` column; `RolesEnum::type()` gives each role's type. A role can only be given to a user of the same type.
 
-| Role | Permissions |
-|------|-------------|
-| `Super Admin` | All (`PermissionEnum::all()`) |
-| `Developer` | All |
-| `Admin` | All |
+| Role | Type | Permissions |
+|------|------|-------------|
+| `Super Admin` | admin | All (`PermissionEnum::all()`) |
+| `Developer` | admin | All |
+| `Manager` | admin | All |
+| `Staff` | staff | `user.profile.edit`, `user.security` (their own account) |
 
-`UserType` still has `company`, `customer` and `vendor` cases, but no roles are defined for them. Such users have no admin access and are sent to `/profile` after login.
+`UserType::defaultRole()` is the role the users list gives each type: Manager for admin, Staff for staff. Admin users skip the `permission` route middleware; staff users need the permission.
 
 ### Who can assign roles
 
@@ -27,7 +28,7 @@ Only core roles exist. The `Role` model (`app/Modules/Auth/Models/Role.php`) ext
 | Actor | May assign |
 |-------|-----------|
 | Super Admin, Developer | Any role to any user |
-| Admin | Core roles to Core users |
+| Manager | Any role except Super Admin and Developer, to admin or staff users |
 | Anyone else | Nothing |
 
 ## Permissions
@@ -46,18 +47,26 @@ Each module defines `app/Modules/{Module}/Enums/{Module}Permission.php` using `m
 
 ## Data Scoping
 
-Only `UserProfilePolicy` scopes by user type: core users can manage every user, and other types can manage none. Profiles have no company, vendor or customer link, so there is no narrower scope. The other policies (Product, Category, CMS, Order, Dashboard, Notification, Role, Permission) check permissions only. The Dashboard policy also requires a core user, and `OrderPolicy::create`, which gates the staff ordering screen, allows any core user without a permission.
+Only `UserProfilePolicy` scopes by user type: admin users can manage every user, and staff can manage none. The other policies (Product, Category, CMS, Order, Dashboard, Notification, Role, Permission) check permissions only. The Dashboard policy also requires an admin user, and `OrderPolicy::create`, which gates the staff ordering screen, allows admin and staff users without a permission.
 
 ## Role → Permission Assignment
 
-Role → permission mappings live in `config/rbac/core.php`, consumed by `RolesAndPermissionsSeeder`:
+Role → permission mappings live in `config/rbac/admin.php` (admin roles) and `config/rbac/staff.php` (staff roles), consumed by `RolesAndPermissionsSeeder`:
 
 ```php
-// config/rbac/core.php
+// config/rbac/admin.php
 return [
     RolesEnum::SuperAdmin->value => PermissionEnum::all(),
-    RolesEnum::Admin->value => PermissionEnum::all(),
     RolesEnum::Developer->value => PermissionEnum::all(),
+    RolesEnum::Manager->value => PermissionEnum::all(),
+];
+
+// config/rbac/staff.php
+return [
+    RolesEnum::Staff->value => [
+        UserPermission::UserProfileEdit->value,
+        UserPermission::UserSecurity->value,
+    ],
 ];
 ```
 
@@ -96,9 +105,9 @@ A synthetic `user-roles.access` entry is added for users who may assign roles (`
 php artisan db:seed --class="App\Modules\Auth\Database\Seeders\RolesAndPermissionsSeeder"
 ```
 
-Creates all permissions (from every module's enum), creates the core roles, then syncs each role's permissions from `config/rbac/core.php`.
+Creates all permissions (from every module's enum), creates the roles from `RolesEnum` with their types, then syncs each role's permissions from `config/rbac/admin.php` and `config/rbac/staff.php`.
 
-When adding a module permission enum, register it in `PermissionEnum::all()` and map it to roles in `config/rbac/core.php`.
+When adding a module permission enum, register it in `PermissionEnum::all()` and map it to roles in `config/rbac/admin.php` (and `config/rbac/staff.php` if staff need it).
 
 ## Removed permissions
 

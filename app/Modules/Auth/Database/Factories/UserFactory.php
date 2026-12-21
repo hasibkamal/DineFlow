@@ -48,7 +48,7 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'type' => fake()->randomElement(UserType::cases()),
+            'type' => UserType::Staff,
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'phone' => fake()->unique()->phoneNumber(),
@@ -84,34 +84,18 @@ class UserFactory extends Factory
     }
 
     /**
-     * Create a core (internal) user.
+     * Create an admin user.
      */
-    public function core(): static
+    public function admin(): static
     {
-        return $this->state(['type' => UserType::Core]);
+        return $this->state(['type' => UserType::Admin]);
     }
 
     /**
-     * Create a customer user.
+     * Create a staff user.
      */
-    public function customer(): static
+    public function staff(): static
     {
-        return $this->state(['type' => UserType::Customer]);
-    }
-
-    /**
-     * Create a company user.
-     */
-    public function company(): static
-    {
-        return $this->state(['type' => UserType::Company]);
-    }
-
-    /**
-     * Create a vendor user.
-     */
-    public function vendor(): static
-    {
-        return $this->state(['type' => UserType::Vendor]);
+        return $this->state(['type' => UserType::Staff]);
     }
 }

@@ -18,7 +18,7 @@ beforeEach(function () {
 
 function activeStaff(): User
 {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->staff()->create();
     $user->profile->update(['status' => UserStatus::Active]);
 
     return $user;
@@ -50,11 +50,11 @@ test('guests are sent to the login page', function () {
     $this->get(route('cms.tables.index'))->assertRedirect(route('login'));
 });
 
-test('customers cannot open the staff ordering screen', function () {
-    $customer = User::factory()->customer()->create();
-    $customer->profile->update(['status' => UserStatus::Active]);
+test('admin users can open the staff ordering screen too', function () {
+    $admin = User::factory()->admin()->create();
+    $admin->profile->update(['status' => UserStatus::Active]);
 
-    $this->actingAs($customer)->get(route('cms.tables.index'))->assertForbidden();
+    $this->actingAs($admin)->get(route('cms.tables.index'))->assertOk();
 });
 
 test('staff see the active tables in number order', function () {

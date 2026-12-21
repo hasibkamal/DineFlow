@@ -4,7 +4,10 @@ namespace App\Modules\User\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Auth\Enums\RolesEnum;
+use App\Modules\Auth\Services\RoleService;
 use App\Modules\User\DTOs\UserProfileDTO;
+use App\Modules\User\Enums\UserType;
 use App\Modules\User\Http\Requests\Admin\StoreUserProfileRequest;
 use App\Modules\User\Http\Requests\Admin\UpdateUserProfileRequest;
 use App\Modules\User\Http\Resources\Admin\UserResource;
@@ -14,6 +17,7 @@ use App\Modules\User\Services\UserProfileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,6 +26,7 @@ class UserProfileController extends Controller
     public function __construct(
         private UserProfileService $service,
         private UserProfileRepository $repository,
+        private RoleService $roleService,
     ) {}
 
     public function index(Request $request): Response
@@ -58,8 +63,12 @@ class UserProfileController extends Controller
     {
         $this->authorize('create', UserProfile::class);
 
+        $type = UserType::from($request->validated('user_type'));
+        $this->ensureCanGiveRole($request->user(), $type->defaultRole());
+
         $dto = UserProfileDTO::fromArray($request->validated());
-        $this->service->create($dto, $request->file('photo'));
+        $userProfile = $this->service->create($dto, $request->file('photo'));
+        $userProfile->user->syncRoles([$type->defaultRole()->value]);
 
         return redirect()->route('users.index')
             ->with('success', 'User profile created successfully');
@@ -89,11 +98,26 @@ class UserProfileController extends Controller
     {
         $this->authorize('update', $userProfile);
 
+        $target = $userProfile->user;
+        $isProtected = $target?->hasAnyRole(RolesEnum::protectedValues()) ?? false;
+        // Super Admin and Developer always stay admins with their own roles.
+        $type = $isProtected ? UserType::Admin : UserType::from($request->validated('user_type'));
+        $resetRoles = $target !== null && ! $isProtected && ! $this->rolesMatchType($target, $type);
+
+        if ($resetRoles) {
+            $this->ensureCanGiveRole($request->user(), $type->defaultRole());
+        }
+
         $dto = UserProfileDTO::fromArray([
             ...$this->storedFields($userProfile),
             ...$request->validated(),
+            'user_type' => $type->value,
         ]);
         $this->service->update($userProfile, $dto, $request->file('photo'));
+
+        if ($resetRoles) {
+            $target->syncRoles([$type->defaultRole()->value]);
+        }
 
         return redirect()->route('users.index')
             ->with('success', 'User profile updated successfully');
@@ -138,6 +162,29 @@ class UserProfileController extends Controller
         $this->service->suspend($user, $validated['remarks']);
 
         return back()->with('success', 'User suspended successfully');
+    }
+
+    /**
+     * Whether the user already has roles, all of the given type, so changing nothing else keeps them.
+     */
+    private function rolesMatchType(User $user, UserType $type): bool
+    {
+        return $user->roles->isNotEmpty()
+            && $user->roles->every(fn ($role) => $role->type === $type->value);
+    }
+
+    /**
+     * Stop the save unless the acting user may hand out this role (see RoleService::assignableRoles()).
+     *
+     * @throws ValidationException
+     */
+    private function ensureCanGiveRole(User $actor, RolesEnum $role): void
+    {
+        if (! $this->roleService->assignableRoles($actor)->contains('name', $role->value)) {
+            throw ValidationException::withMessages([
+                'user_type' => 'You are not allowed to give users this type.',
+            ]);
+        }
     }
 
     /**

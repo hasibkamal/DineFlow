@@ -22,7 +22,7 @@ beforeEach(function () {
 
 function orderManager(): User
 {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
     $role = Role::firstOrCreate(['name' => 'Order Manager Test Role']);
     $role->givePermissionTo(OrderPermission::values());
@@ -33,7 +33,7 @@ function orderManager(): User
 
 function orderViewer(): User
 {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
     $role = Role::firstOrCreate(['name' => 'Order Viewer Test Role']);
     $role->givePermissionTo(OrderPermission::OrderView->value);
@@ -100,7 +100,7 @@ test('guests are redirected away from the orders index', function () {
 });
 
 test('users without permission cannot view orders', function () {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
 
     $this->actingAs($user)->get(route('admin.orders.index'))->assertForbidden();
@@ -472,7 +472,7 @@ test('the pending list holds every open order with item quantities, oldest first
 });
 
 test('completed orders are listed by paid date and can be filtered by period and staff', function () {
-    $staff = User::factory()->core()->create();
+    $staff = User::factory()->admin()->create();
     $today = Order::factory()->status(OrderStatus::Completed)->create(['paid_at' => now(), 'user_id' => $staff->id]);
     $lastMonth = Order::factory()->status(OrderStatus::Completed)->create(['paid_at' => now()->subDays(40), 'order_date' => now()->subDays(40)]);
 
@@ -505,7 +505,7 @@ test('completed orders are listed by paid date and can be filtered by period and
 });
 
 test('orders can be searched by the staff member name', function () {
-    $staff = User::factory()->core()->create(['name' => 'Rina Sato']);
+    $staff = User::factory()->admin()->create(['name' => 'Rina Sato']);
     $order = Order::factory()->create(['user_id' => $staff->id]);
     Order::factory()->create();
 

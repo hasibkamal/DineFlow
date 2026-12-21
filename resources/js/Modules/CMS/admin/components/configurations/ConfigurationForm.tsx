@@ -1,85 +1,88 @@
-import { useForm } from '@inertiajs/react';
-import React, { useEffect, useMemo } from 'react';
+import { useForm, usePage } from '@inertiajs/react';
+import clsx from 'clsx';
+import type React from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import {
-    FormCard,
-    FormSection,
-    SubmitButton,
-} from '@/Core/Admin/components/Form';
+
 import { usePermission } from '@/Core/Admin/composables/usePermission';
 import type {
     Configuration,
     ConfigurationFormData,
 } from '@/Modules/CMS/admin/types/configurations/configuration';
-import {
-    ImageUploadField,
-    NumberField,
-    TextareaField,
-    TextField,
-} from './fields';
+import Ticket from '@/Modules/Order/admin/components/orders/Ticket';
+import { receiptSettings } from '@/Modules/Order/admin/composables/orders/desk';
+import type { Slip } from '@/Modules/Order/admin/composables/orders/desk';
+import type { Order } from '@/Modules/Order/admin/types/orders/order';
+
+import { ImageUploadField } from './fields';
 
 interface ConfigurationFormProps {
     configuration: Configuration;
 }
 
-const SOCIAL_LINKS = [
-    {
-        key: 'facebook',
-        label: 'Facebook',
-        placeholder: 'https://facebook.com/...',
-    },
-    {
-        key: 'youtube',
-        label: 'YouTube',
-        placeholder: 'https://youtube.com/@...',
-    },
-    {
-        key: 'twitter',
-        label: 'Twitter / X',
-        placeholder: 'https://twitter.com/...',
-    },
-    {
-        key: 'instagram',
-        label: 'Instagram',
-        placeholder: 'https://instagram.com/...',
-    },
-    {
-        key: 'linkedin',
-        label: 'LinkedIn',
-        placeholder: 'https://linkedin.com/company/...',
-    },
-    {
-        key: 'pinterest',
-        label: 'Pinterest',
-        placeholder: 'https://pinterest.com/...',
-    },
-    {
-        key: 'google_plus',
-        label: 'Google+',
-        placeholder: 'https://plus.google.com/...',
-    },
+const RECEIPT_FIELDS = [
+    ['restaurant_name', 'Restaurant name', undefined],
+    ['registration_number', 'Invoice registration number (T + 13 digits)', 'T'],
+    ['receipt_footer', 'Closing line', undefined],
+    ['receipt_credit', 'Second closing line', undefined],
 ] as const;
 
+const SWITCHES = [
+    ['auto_print_kitchen', 'Print kitchen tickets automatically'],
+    ['auto_print_receipt', 'Print the receipt automatically after payment'],
+    ['kitchen_prices', 'Show prices on kitchen tickets'],
+] as const;
+
+/** A sample receipt for the preview, priced with the draft tax rate. */
+const sampleSlip = (staff: string, taxDineIn: number): Slip => {
+    const order = { id: 0, table_number: '1' } as Order;
+    const lines = [
+        { name: 'Butter Chicken Curry', qty: 1, price: 1500, rate: taxDineIn },
+        { name: 'Garlic Naan', qty: 2, price: 600, rate: taxDineIn },
+    ];
+
+    return {
+        kind: 'receipt',
+        order,
+        no: 'ORD-000000-000001',
+        table: '1',
+        tname: 'Table 1',
+        at: new Date().toISOString(),
+        staff,
+        lines,
+        total: 2700,
+        pay: { cash: 2700, card: 0, paypay: 0 },
+        got: 3000,
+        taxes: [
+            {
+                rate: taxDineIn,
+                amount: 2700,
+                tax: Math.floor((2700 * taxDineIn) / (100 + taxDineIn)),
+            },
+        ],
+    };
+};
+
+/** The settings page from the admin design: what goes on the receipt, tax, printing and the logo. */
 export function ConfigurationForm({ configuration }: ConfigurationFormProps) {
     const { can } = usePermission();
-    const { data, setData, post, processing, errors } =
+    const canEdit = can('cms.configuration.edit');
+    const staff =
+        usePage<{ auth?: { user?: { name?: string } } }>().props.auth?.user
+            ?.name ?? 'Staff';
+    const { data, setData, post, processing, errors, isDirty } =
         useForm<ConfigurationFormData>({
-            name: configuration.name ?? '',
-            description: configuration.description ?? '',
+            restaurant_name: configuration.restaurant_name ?? '',
             logo: null,
-            favicon: null,
-            website: configuration.website ?? '',
-            email: configuration.email ?? '',
-            phone: configuration.phone ?? '',
-            address: configuration.address ?? '',
-            copyright: configuration.copyright ?? '',
-            facebook: configuration.facebook ?? '',
-            youtube: configuration.youtube ?? '',
-            twitter: configuration.twitter ?? '',
-            instagram: configuration.instagram ?? '',
-            linkedin: configuration.linkedin ?? '',
-            pinterest: configuration.pinterest ?? '',
-            google_plus: configuration.google_plus ?? '',
+            registration_number: configuration.registration_number ?? '',
+            receipt_footer: configuration.receipt_footer ?? '',
+            receipt_credit: configuration.receipt_credit ?? '',
+            tax_dine_in: configuration.tax_dine_in ?? 10,
+            tax_takeout: configuration.tax_takeout ?? 8,
+            paper_width: configuration.paper_width ?? 80,
+            auto_print_kitchen: configuration.auto_print_kitchen ?? true,
+            auto_print_receipt: configuration.auto_print_receipt ?? false,
+            kitchen_prices: configuration.kitchen_prices ?? false,
             status:
                 (configuration.status as ConfigurationFormData['status']) ??
                 'active',
@@ -87,69 +90,131 @@ export function ConfigurationForm({ configuration }: ConfigurationFormProps) {
             _method: 'PUT',
         });
 
-    const logoPreview = useMemo(
-        () => (data.logo ? URL.createObjectURL(data.logo) : null),
-        [data.logo],
+    const logoPreview = useObjectUrl(data.logo);
+    const draft = receiptSettings(data);
+    const sample = useMemo(
+        () => sampleSlip(staff, draft.tax_dine_in),
+        [staff, draft.tax_dine_in],
     );
-    useEffect(() => {
-        return () => {
-            if (logoPreview) {
-                URL.revokeObjectURL(logoPreview);
-            }
-        };
-    }, [logoPreview]);
 
-    const faviconPreview = useMemo(
-        () => (data.favicon ? URL.createObjectURL(data.favicon) : null),
-        [data.favicon],
-    );
-    useEffect(() => {
-        return () => {
-            if (faviconPreview) {
-                URL.revokeObjectURL(faviconPreview);
-            }
-        };
-    }, [faviconPreview]);
-
-    const handleSubmit = (e: React.SyntheticEvent<HTMLFormElement>) => {
+    const save = (e: React.SyntheticEvent<HTMLFormElement>) => {
         e.preventDefault();
         post('/admin/cms/configuration', {
             forceFormData: true,
-            onSuccess: () =>
-                toast.success('Configuration updated successfully.'),
-            onError: () => toast.error('Failed to update configuration.'),
+            preserveScroll: true,
+            onSuccess: () => toast.success('Settings saved'),
+            onError: () => toast.error('Check the highlighted fields'),
         });
     };
 
     return (
-        <FormCard onSubmit={handleSubmit} encType="multipart/form-data">
-            <FormSection
-                title="Restaurant"
-                description="Name, logo and contact details on receipts and the site."
-            >
-                <TextField
-                    id="name"
-                    label="Site Name"
-                    value={data.name}
-                    onChange={(e) => setData('name', e.target.value)}
-                    placeholder="Website"
-                    error={errors.name}
-                />
+        <form
+            className="od sett"
+            onSubmit={save}
+            encType="multipart/form-data"
+            noValidate
+        >
+            <div>
+                <section className="card">
+                    <h2>On the receipt</h2>
+                    {RECEIPT_FIELDS.map(([key, label, placeholder]) => (
+                        <div key={key}>
+                            <label htmlFor={`set-${key}`}>{label}</label>
+                            <input
+                                id={`set-${key}`}
+                                className="mt-1.5"
+                                value={data[key]}
+                                placeholder={placeholder}
+                                aria-invalid={Boolean(errors[key])}
+                                onChange={(e) => setData(key, e.target.value)}
+                            />
+                            {errors[key] ? (
+                                <p className="err mt-1">{errors[key]}</p>
+                            ) : null}
+                        </div>
+                    ))}
+                </section>
 
-                <TextareaField
-                    id="description"
-                    label="Description"
-                    value={data.description}
-                    onChange={(e) => setData('description', e.target.value)}
-                    rows={5}
-                    error={errors.description}
-                />
+                <section className="card">
+                    <h2>Tax included in prices</h2>
+                    {(
+                        [
+                            ['tax_dine_in', 'Eating in, and alcohol'],
+                            ['tax_takeout', 'Takeout'],
+                        ] as const
+                    ).map(([key, label]) => (
+                        <div key={key}>
+                            <div className="row">
+                                <label htmlFor={`set-${key}`}>{label}</label>
+                                <span className="pct">
+                                    <input
+                                        id={`set-${key}`}
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        value={data[key]}
+                                        aria-invalid={Boolean(errors[key])}
+                                        onChange={(e) =>
+                                            setData(
+                                                key,
+                                                e.target.value === ''
+                                                    ? ''
+                                                    : Number(e.target.value),
+                                            )
+                                        }
+                                    />
+                                    %
+                                </span>
+                            </div>
+                            {errors[key] ? (
+                                <p className="err">{errors[key]}</p>
+                            ) : null}
+                        </div>
+                    ))}
+                </section>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <section className="card">
+                    <h2>Printing</h2>
+                    <div className="row">
+                        <span>Paper width</span>
+                        <div className="seg">
+                            {([58, 80] as const).map((width) => (
+                                <button
+                                    key={width}
+                                    type="button"
+                                    className={clsx(
+                                        data.paper_width === width && 'on',
+                                    )}
+                                    aria-pressed={data.paper_width === width}
+                                    onClick={() =>
+                                        setData('paper_width', width)
+                                    }
+                                >
+                                    {width} mm
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    {SWITCHES.map(([key, label]) => (
+                        <label key={key} className="row">
+                            <span>{label}</span>
+                            <input
+                                type="checkbox"
+                                role="switch"
+                                className="sw"
+                                checked={data[key]}
+                                onChange={(e) => setData(key, e.target.checked)}
+                            />
+                        </label>
+                    ))}
+                </section>
+
+                <section className="card">
+                    <h2>Logo</h2>
                     <ImageUploadField
                         id="logo"
                         label="Logo"
-                        hint="Shown in the site header. PNG or SVG with a transparent background works best."
+                        hint="Shown in the admin and on the sign-in page. PNG or SVG with a transparent background works best."
                         accept="image/*"
                         preview={logoPreview ?? configuration.logo}
                         fileName={data.logo?.name}
@@ -157,96 +222,49 @@ export function ConfigurationForm({ configuration }: ConfigurationFormProps) {
                         onChange={(file) => setData('logo', file)}
                         error={errors.logo}
                     />
+                </section>
+            </div>
 
-                    <ImageUploadField
-                        id="favicon"
-                        label="Favicon"
-                        hint="Browser tab icon. Square ICO, PNG or SVG, at least 32×32."
-                        accept=".ico,image/png,image/svg+xml"
-                        preview={faviconPreview ?? configuration.favicon}
-                        fileName={data.favicon?.name}
-                        imageClassName="size-16"
-                        onChange={(file) => setData('favicon', file)}
-                        error={errors.favicon}
-                    />
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField
-                        id="website"
-                        type="url"
-                        label="Website"
-                        value={data.website}
-                        onChange={(e) => setData('website', e.target.value)}
-                        placeholder="https://website.com"
-                        error={errors.website}
-                    />
-
-                    <TextField
-                        id="email"
-                        type="email"
-                        label="Email"
-                        value={data.email}
-                        onChange={(e) => setData('email', e.target.value)}
-                        placeholder="info@website.com"
-                        error={errors.email}
-                    />
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <NumberField
-                        id="phone"
-                        label="Phone"
-                        mode="phone"
-                        value={data.phone}
-                        onChange={(e) => setData('phone', e.target.value)}
-                        placeholder="+1 800 000 0000"
-                        error={errors.phone}
-                    />
-
-                    <TextField
-                        id="copyright"
-                        label="Copyright"
-                        value={data.copyright}
-                        onChange={(e) => setData('copyright', e.target.value)}
-                        placeholder={`© ${new Date().getFullYear()} Website`}
-                        error={errors.copyright}
-                    />
-                </div>
-
-                <TextareaField
-                    id="address"
-                    label="Address"
-                    value={data.address}
-                    onChange={(e) => setData('address', e.target.value)}
-                    rows={4}
-                    error={errors.address}
-                />
-            </FormSection>
-
-            <FormSection
-                title="Social links"
-                description="Shown in the site footer and header."
-            >
-                {SOCIAL_LINKS.map(({ key, label, placeholder }) => (
-                    <TextField
-                        key={key}
-                        id={key}
-                        type="url"
-                        label={label}
-                        value={data[key]}
-                        onChange={(e) => setData(key, e.target.value)}
-                        placeholder={placeholder}
-                        error={errors[key]}
-                    />
-                ))}
-            </FormSection>
-
-            {can('cms.configuration.edit') && (
-                <SubmitButton processing={processing}>
-                    Save settings
-                </SubmitButton>
-            )}
-        </FormCard>
+            <aside>
+                <section className="card">
+                    <h2>Preview</h2>
+                    <div className="slot">
+                        <Ticket slip={sample} settings={draft} />
+                    </div>
+                    {canEdit ? (
+                        <button
+                            type="submit"
+                            className="btn go wide"
+                            disabled={!isDirty || processing}
+                        >
+                            Save settings
+                        </button>
+                    ) : null}
+                </section>
+            </aside>
+        </form>
     );
+}
+
+/** A preview URL for a picked file, released when it changes. */
+function useObjectUrl(file: File | null): string | null {
+    const [url, setUrl] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!file) {
+            return;
+        }
+
+        const next = URL.createObjectURL(file);
+        // Set from the effect so the URL is created and revoked together.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setUrl(next);
+
+        return () => {
+            URL.revokeObjectURL(next);
+            setUrl(null);
+        };
+    }, [file]);
+
+    return url;
 }

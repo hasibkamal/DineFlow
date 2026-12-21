@@ -62,16 +62,16 @@ Registration sends a verification email (Notification module `SendVerificationNo
 | Actor role | Scope |
 |------------|-------|
 | Super Admin, Developer | Unrestricted |
-| Admin | Core users and Core roles only |
+| Manager | Admin and staff users; every role except Super Admin and Developer |
 | Anyone else | No access (`null`) |
 
 When a scope exists, `HandleInertiaRequests` adds a synthetic `user-roles.access` entry to the shared `auth.permissions` so the User Roles menu shows.
 
 ## Roles
 
-`RolesEnum` defines only the core roles `Super Admin`, `Developer` and `Admin`, all of which get every permission (`config/rbac/core.php`).
+`RolesEnum` defines the admin roles `Super Admin`, `Developer` and `Manager`, which get every permission (`config/rbac/admin.php`), and the staff role `Staff`, which gets only the permissions for the user's own account (`config/rbac/staff.php`).
 
-Self-registration creates a `customer` account with no role (see [04-core/authentication.md](../04-core/authentication.md)).
+Self-registration creates a pending `staff` account with no role (see [04-core/authentication.md](../04-core/authentication.md)).
 
 ## Frontend
 
@@ -84,7 +84,7 @@ Self-registration creates a `customer` account with no role (see [04-core/authen
 
 Tables managed by this module:
 
-- `users` — core user accounts (migration only; the model lives at `app/Models/User.php`)
+- `users` — admin and staff accounts (`type`: `admin` or `staff`, default `staff`) (migration only; the model lives at `app/Models/User.php`)
 - `personal_access_tokens` — Sanctum tokens
 - `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions` — Spatie RBAC tables (`roles` extended with a `type` column)
 

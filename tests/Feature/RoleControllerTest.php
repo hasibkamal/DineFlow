@@ -14,23 +14,23 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
 });
 
-function actingAsRoleAdmin(): User
+function actingAsManager(): User
 {
-    $user = User::factory()->create();
-    $user->assignRole(RolesEnum::Admin->value);
+    $user = User::factory()->admin()->create();
+    $user->assignRole(RolesEnum::Manager->value);
 
     return $user;
 }
 
 /**
  * Role definitions (create/update/delete) are managed exclusively by Super
- * Admin/Developer — even Admin cannot manage them, only view/assign core-type
- * roles. Tests that exercise generic CRUD (not Admin's own restrictions) act
- * as this user instead.
+ * Admin/Developer — a Manager can only view and assign roles. Tests that
+ * exercise generic CRUD (not the Manager's own restrictions) act as this
+ * user instead.
  */
 function actingAsSuperAdmin(): User
 {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->assignRole(RolesEnum::SuperAdmin->value);
 
     return $user;
@@ -49,14 +49,14 @@ test('users without role.view permission cannot view roles index', function () {
 });
 
 test('authorized users can view roles index', function () {
-    $this->actingAs(actingAsRoleAdmin());
+    $this->actingAs(actingAsManager());
 
     $response = $this->get(route('admin.roles.index'));
     $response->assertOk();
 });
 
 test('authorized users can view the create role form', function () {
-    $this->actingAs(actingAsRoleAdmin());
+    $this->actingAs(actingAsManager());
 
     $response = $this->get(route('admin.roles.create'));
     $response->assertOk();
@@ -68,12 +68,12 @@ test('authorized users can store a new role with permissions', function () {
 
     $response = $this->post(route('admin.roles.store'), [
         'name' => 'Warehouse Staff',
-        'type' => UserType::Core->value,
+        'type' => UserType::Admin->value,
         'permissions' => [$permission->id],
     ]);
 
     $response->assertRedirect(route('admin.roles.index'));
-    $this->assertDatabaseHas('roles', ['name' => 'Warehouse Staff', 'type' => UserType::Core->value]);
+    $this->assertDatabaseHas('roles', ['name' => 'Warehouse Staff', 'type' => UserType::Admin->value]);
 
     $role = Role::where('name', 'Warehouse Staff')->first();
     expect($role->permissions->pluck('name'))->toContain('product.view');
@@ -91,19 +91,19 @@ test('a role cannot be stored without a type', function () {
 });
 
 test('roles can be filtered by type', function () {
-    $unrestricted = User::factory()->core()->create();
+    $unrestricted = User::factory()->admin()->create();
     $unrestricted->assignRole(RolesEnum::SuperAdmin->value);
     $this->actingAs($unrestricted);
 
-    Role::create(['name' => 'Company Rep', 'type' => UserType::Company->value]);
-    Role::create(['name' => 'Vendor Rep', 'type' => UserType::Vendor->value]);
+    Role::create(['name' => 'Head Chef', 'type' => UserType::Admin->value]);
+    Role::create(['name' => 'Runner', 'type' => UserType::Staff->value]);
 
-    $response = $this->get(route('admin.roles.index', ['type' => UserType::Company->value]));
+    $response = $this->get(route('admin.roles.index', ['type' => UserType::Staff->value]));
 
     $response->assertOk();
     $names = collect($response->viewData('page')['props']['roles']['data'])->pluck('name');
-    expect($names)->toContain('Company Rep');
-    expect($names)->not->toContain('Vendor Rep');
+    expect($names)->toContain('Runner');
+    expect($names)->not->toContain('Head Chef');
 });
 
 test('assigning permissions never writes to model_has_permissions', function () {
@@ -112,7 +112,7 @@ test('assigning permissions never writes to model_has_permissions', function () 
 
     $this->post(route('admin.roles.store'), [
         'name' => 'Direct Assignment Check',
-        'type' => UserType::Core->value,
+        'type' => UserType::Admin->value,
         'permissions' => [$permission->id],
     ]);
 
@@ -120,8 +120,8 @@ test('assigning permissions never writes to model_has_permissions', function () 
 });
 
 test('authorized users can view a role show page with its assigned permissions', function () {
-    $this->actingAs(actingAsRoleAdmin());
-    $role = Role::where('name', RolesEnum::SalesManager->value)->first();
+    $this->actingAs(actingAsManager());
+    $role = Role::where('name', RolesEnum::Manager->value)->first();
 
     $response = $this->get(route('admin.roles.show', $role));
     $response->assertOk();
@@ -130,12 +130,12 @@ test('authorized users can view a role show page with its assigned permissions',
 test('updating a role without a permissions field does not remove its existing permissions', function () {
     $this->actingAs(actingAsSuperAdmin());
     $permission = Permission::where('name', 'order.view')->first();
-    $role = Role::create(['name' => 'Temp Role', 'type' => UserType::Core->value]);
+    $role = Role::create(['name' => 'Temp Role', 'type' => UserType::Admin->value]);
     $role->givePermissionTo($permission);
 
     $response = $this->put(route('admin.roles.update', $role), [
         'name' => 'Renamed Role',
-        'type' => UserType::Core->value,
+        'type' => UserType::Admin->value,
     ]);
 
     $response->assertRedirect(route('admin.roles.index'));
@@ -143,8 +143,8 @@ test('updating a role without a permissions field does not remove its existing p
 });
 
 test('authorized users can view the edit role form', function () {
-    $this->actingAs(actingAsRoleAdmin());
-    $role = Role::where('name', RolesEnum::SalesManager->value)->first();
+    $this->actingAs(actingAsManager());
+    $role = Role::where('name', RolesEnum::Manager->value)->first();
 
     $response = $this->get(route('admin.roles.edit', $role));
     $response->assertOk();
@@ -152,17 +152,17 @@ test('authorized users can view the edit role form', function () {
 
 test('authorized users can update a role and its permissions', function () {
     $this->actingAs(actingAsSuperAdmin());
-    $role = Role::create(['name' => 'Temp Role', 'type' => UserType::Core->value]);
+    $role = Role::create(['name' => 'Temp Role', 'type' => UserType::Admin->value]);
     $permission = Permission::where('name', 'order.view')->first();
 
     $response = $this->put(route('admin.roles.update', $role), [
         'name' => 'Updated Role',
-        'type' => UserType::Core->value,
+        'type' => UserType::Admin->value,
         'permissions' => [$permission->id],
     ]);
 
     $response->assertRedirect(route('admin.roles.index'));
-    $this->assertDatabaseHas('roles', ['id' => $role->id, 'name' => 'Updated Role', 'type' => UserType::Core->value]);
+    $this->assertDatabaseHas('roles', ['id' => $role->id, 'name' => 'Updated Role', 'type' => UserType::Admin->value]);
     expect($role->refresh()->permissions->pluck('name'))->toContain('order.view');
 });
 
@@ -207,7 +207,7 @@ describe('role type visibility', function () {
     });
 
     test('super admin and developer see every role type and can filter across types', function (string $actorRole) {
-        $actor = User::factory()->core()->create();
+        $actor = User::factory()->admin()->create();
         $actor->assignRole($actorRole);
         $this->actingAs($actor);
 
@@ -216,7 +216,7 @@ describe('role type visibility', function () {
         $response->assertOk();
         $response->assertInertia(function ($page) {
             $types = collect($page->toArray()['props']['types'])->pluck('value')->sort()->values();
-            expect($types->all())->toBe(['company', 'core', 'customer', 'vendor']);
+            expect($types->all())->toBe(['admin', 'staff']);
         });
     })->with([
         'Super Admin' => [RolesEnum::SuperAdmin->value],
@@ -224,20 +224,20 @@ describe('role type visibility', function () {
     ]);
 
     test('only super admin and developer can create, update, and delete roles', function (string $actorRole) {
-        $actor = User::factory()->core()->create();
+        $actor = User::factory()->admin()->create();
         $actor->assignRole($actorRole);
         $this->actingAs($actor);
 
         $this->post(route('admin.roles.store'), [
             'name' => 'Parametrized Role',
-            'type' => UserType::Core->value,
+            'type' => UserType::Admin->value,
         ])->assertRedirect(route('admin.roles.index'));
         $role = Role::where('name', 'Parametrized Role')->first();
         expect($role)->not->toBeNull();
 
         $this->put(route('admin.roles.update', $role), [
             'name' => 'Parametrized Role Renamed',
-            'type' => UserType::Core->value,
+            'type' => UserType::Admin->value,
         ])->assertRedirect(route('admin.roles.index'));
         expect($role->refresh()->name)->toBe('Parametrized Role Renamed');
 
@@ -248,84 +248,84 @@ describe('role type visibility', function () {
         'Developer' => [RolesEnum::Developer->value],
     ]);
 
-    test('admin only ever sees core-type roles, regardless of the type query param', function () {
-        $this->actingAs(actingAsRoleAdmin());
-        Role::create(['name' => 'Company Rep', 'type' => UserType::Company->value]);
+    test('a manager sees both admin and staff roles', function () {
+        $this->actingAs(actingAsManager());
+        Role::create(['name' => 'Runner', 'type' => UserType::Staff->value]);
 
-        $response = $this->get(route('admin.roles.index', ['type' => UserType::Company->value]));
+        $response = $this->get(route('admin.roles.index'));
 
         $response->assertOk();
         $response->assertInertia(function ($page) {
             $names = collect($page->toArray()['props']['roles']['data'])->pluck('name');
-            $types = collect($page->toArray()['props']['types'])->pluck('value');
+            $types = collect($page->toArray()['props']['types'])->pluck('value')->sort()->values();
 
-            expect($names)->not->toContain('Company Rep');
-            expect($types->all())->toBe(['core']);
+            expect($names)->toContain('Runner', RolesEnum::Manager->value);
+            expect($types->all())->toBe(['admin', 'staff']);
         });
     });
 
-    test('admin cannot create a role of any type, including core', function () {
-        $this->actingAs(actingAsRoleAdmin());
+    test('a manager cannot create a role of either type', function () {
+        $this->actingAs(actingAsManager());
 
         $response = $this->post(route('admin.roles.store'), [
             'name' => 'Sneaky Role',
-            'type' => UserType::Company->value,
+            'type' => UserType::Staff->value,
         ]);
 
         $response->assertForbidden();
         $this->assertDatabaseMissing('roles', ['name' => 'Sneaky Role']);
 
         $response = $this->post(route('admin.roles.store'), [
-            'name' => 'Core Role Attempt',
-            'type' => UserType::Core->value,
+            'name' => 'Admin Role Attempt',
+            'type' => UserType::Admin->value,
         ]);
 
         $response->assertForbidden();
-        $this->assertDatabaseMissing('roles', ['name' => 'Core Role Attempt']);
+        $this->assertDatabaseMissing('roles', ['name' => 'Admin Role Attempt']);
     });
 
-    test('admin cannot update a role of any type, including core', function () {
-        $this->actingAs(actingAsRoleAdmin());
-        $role = Role::create(['name' => 'Temp Role', 'type' => UserType::Core->value]);
+    test('a manager cannot update a role', function () {
+        $this->actingAs(actingAsManager());
+        $role = Role::create(['name' => 'Temp Role', 'type' => UserType::Admin->value]);
 
         $response = $this->put(route('admin.roles.update', $role), [
             'name' => 'Temp Role',
-            'type' => UserType::Vendor->value,
+            'type' => UserType::Staff->value,
         ]);
 
         $response->assertForbidden();
-        expect($role->refresh()->type)->toBe(UserType::Core->value);
+        expect($role->refresh()->type)->toBe(UserType::Admin->value);
     });
 
-    test('admin cannot delete a role of any type, including core, despite holding role.delete permission', function () {
-        $this->actingAs(actingAsRoleAdmin());
-        $companyRole = Role::create(['name' => 'Disposable Company Role', 'type' => UserType::Company->value]);
-        $coreRole = Role::create(['name' => 'Disposable Core Role', 'type' => UserType::Core->value]);
+    test('a manager cannot delete a role of either type, despite holding role.delete permission', function () {
+        $this->actingAs(actingAsManager());
+        $staffRole = Role::create(['name' => 'Disposable Staff Role', 'type' => UserType::Staff->value]);
+        $adminRole = Role::create(['name' => 'Disposable Admin Role', 'type' => UserType::Admin->value]);
 
-        $this->delete(route('admin.roles.destroy', $companyRole))->assertForbidden();
-        $this->assertDatabaseHas('roles', ['id' => $companyRole->id]);
+        $this->delete(route('admin.roles.destroy', $staffRole))->assertForbidden();
+        $this->assertDatabaseHas('roles', ['id' => $staffRole->id]);
 
-        $this->delete(route('admin.roles.destroy', $coreRole))->assertForbidden();
-        $this->assertDatabaseHas('roles', ['id' => $coreRole->id]);
+        $this->delete(route('admin.roles.destroy', $adminRole))->assertForbidden();
+        $this->assertDatabaseHas('roles', ['id' => $adminRole->id]);
     });
 
-    test('admin cannot open a non-core role show or edit page', function () {
-        $this->actingAs(actingAsRoleAdmin());
-        $companyRole = Role::create(['name' => 'Disposable Company Role', 'type' => UserType::Company->value]);
+    test('a manager can open a staff role\'s show and edit pages', function () {
+        $this->actingAs(actingAsManager());
+        $staffRole = Role::where('name', RolesEnum::Staff->value)->sole();
 
-        $this->get(route('admin.roles.show', $companyRole))->assertForbidden();
-        $this->get(route('admin.roles.edit', $companyRole))->assertForbidden();
+        $this->get(route('admin.roles.show', $staffRole))->assertOk();
+        $this->get(route('admin.roles.edit', $staffRole))->assertOk();
     });
 
-    test('RoleService::visibleRoleType() confines an admin to core roles and leaves super admin and developer unrestricted', function () {
+    test('RoleService::visibleRoleType() leaves managers, super admin and developer unrestricted', function () {
         $service = app(RoleService::class);
 
-        expect($service->visibleRoleType(actingAsRoleAdmin()))->toBe('core');
+        expect($service->visibleRoleType(actingAsManager()))->toBeNull();
 
         $superAdmin = actingAsSuperAdmin();
         expect($service->visibleRoleType($superAdmin))->toBeNull();
 
-        $developer = User::factory()->core()->create();
+        $developer = User::factory()->admin()->create();
         $developer->assignRole(RolesEnum::Developer->value);
         expect($service->visibleRoleType($developer))->toBeNull();
     });

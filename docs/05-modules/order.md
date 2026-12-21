@@ -68,7 +68,7 @@ Relationships: `order()`, `round()`, `product()`, `user()`. `subtotal()` returns
 
 | Method | Description |
 |--------|-------------|
-| `placeRound($tableNumber, $lines, $staff)` | In a transaction: finds the table's open order or creates one (take-out when the table is `Take Out`), adds a round, adds an item per line at the product's current price, then updates `total_amount` and sets `print_request` |
+| `placeRound($tableNumber, $lines, $staff)` | In a transaction: finds the table's open order or creates one (take-out when the table is `Take Out`), adds a round, adds an item per line at the product's current price, then updates `total_amount` and sets `print_request` when the `auto_print_kitchen` setting is on (an existing request stays set) |
 | `update($order, $dto)` | Updates status, payment and table |
 | `delete($order)` | Soft-deletes the order with its items and rounds |
 | `forceDelete()`, `restore()` | |
@@ -105,7 +105,7 @@ Each round carries its order's tracking number (`order_no`), status, staff name 
 
 `OrderPolicy`:
 - `viewAny` and `view` need `order.view`. `update` and `requestPrint` need `order.edit`. `delete` needs `order.delete`.
-- `create` allows any core user. The staff screen controllers use it as their gate.
+- `create` allows admin and staff users. The staff screen controllers use it as their gate.
 
 ## Routes
 
@@ -147,12 +147,12 @@ The list needs `order.view`; adding Uber sales needs `order.edit` (`OrderPolicy:
 
 The order desk follows the design's order screens. Its styles are in `resources/css/admin/order-desk.css`, scoped under `.od`.
 
-- `pages/orders/Index.tsx`: one list page for every order list. The sidebar links filter it with `?order_status=pending`, `cancel-request`, `completed` or `canceled`; "All orders" has no filter.
+- `pages/orders/Index.tsx`: one list page for every order list. The sidebar links filter it with `?order_status=pending`, `cancel-request`, `completed` or `canceled`. Without a filter (`/admin/orders`, no longer in the sidebar) it lists every order.
   - **Pending:** table chip (with "Waiting for print" or "Cancel requested"), order ID, time and minutes ago, staff, items, amount; Kitchen, Bill and Take payment.
   - **Cancel requests:** a card per order with its lines; Cancel the items, Decline, or view.
   - **Completed:** period and staff filters; paid time and payment methods; Receipt and delete.
   - **Cancelled:** order date and reason; View and delete.
-  - **All orders:** a status column, with each row's actions for its status.
+  - **Unfiltered:** a status column, with each row's actions for its status.
   - Search, sortable headers and a "N orders, Rows" pager. On phones the rows become cards. Clicking a row opens the details panel.
 - `pages/orders/Show.tsx`: the same details panel as a page.
 - `pages/transactions/Index.tsx`: Transactions, under Cancelled orders in the sidebar. Period and category (restaurant, Uber or both) filters, an Add Uber sales button, the total with cash, card and PayPay, and a grid of order ID, date, category, the three amounts and the total. Rows open the details panel; an Uber entry shows its amounts and a note that it has no items.
@@ -167,8 +167,8 @@ The order desk follows the design's order screens. Its styles are in `resources/
   - **Payment:** cash with change and quick amounts, card, PayPay or split. Once paid, the receipt is offered with the change.
   - **Cancel:** with a reason. A cancel ticket is offered when the kitchen already printed the order.
   - **Delete:** asks for confirmation.
-- `components/orders/Ticket.tsx`: the receipt-printer ticket (kitchen, extra, cancel, guest bill, receipt) with the store name from the settings.
-- `composables/orders/desk.ts`: formatting, totals, rounds and ticket building. The bill shows the tax included: 10% dine-in, 8% take-out.
+- `components/orders/Ticket.tsx`: the receipt-printer ticket (kitchen, extra, cancel, guest bill, receipt). It reads the restaurant name, registration number, closing lines, paper width and kitchen prices from the settings (`useReceiptSettings`). The receipt prints on its own after payment when `auto_print_receipt` is on.
+- `composables/orders/desk.ts`: formatting, totals, rounds and ticket building. The bill shows the tax included, using the dine-in and take-out rates from the settings.
 - `pages/orders/Edit.tsx` with `components/orders/OrderForm.tsx`: the status, payment and table form.
 
 ### Staff screen (`resources/js/Modules/Order/frontend/`)

@@ -11,7 +11,8 @@ class LoginResponse implements LoginResponseContract
     public function toResponse($request): Response
     {
         $redirectTo = match ($request->user()?->type) {
-            UserType::Core => route('admin.dashboard.core'),
+            UserType::Admin => route('admin.dashboard.core'),
+            UserType::Staff => route('cms.tables.index'),
             default => route('profile'),
         };
 

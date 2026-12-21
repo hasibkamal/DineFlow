@@ -36,7 +36,7 @@ export function ChangePasswordForm({
             ...form,
             name: user.name ?? '',
             email: user.email ?? '',
-            user_type: user.user_type ?? 'core',
+            user_type: user.user_type ?? 'staff',
         }));
 
         submit(update(user.id), {

@@ -12,24 +12,23 @@ return new class extends Migration
             $table->id();
 
             // General
-            $table->string('name')->nullable();
-            $table->longText('description')->nullable();
+            $table->string('restaurant_name')->nullable();
             $table->string('logo')->nullable();
-            $table->string('favicon')->nullable();
-            $table->string('website')->nullable();
-            $table->string('email')->nullable();
-            $table->string('phone')->nullable();
-            $table->string('address')->nullable();
-            $table->string('copyright')->nullable();
 
-            // Social Links
-            $table->string('facebook')->nullable();
-            $table->string('youtube')->nullable();
-            $table->string('twitter')->nullable();
-            $table->string('instagram')->nullable();
-            $table->string('linkedin')->nullable();
-            $table->string('pinterest')->nullable();
-            $table->string('google_plus')->nullable();
+            // Receipt
+            $table->string('registration_number', 20)->nullable();
+            $table->string('receipt_footer')->nullable();
+            $table->string('receipt_credit')->nullable();
+
+            // Tax included in prices, in percent
+            $table->unsignedTinyInteger('tax_dine_in')->default(10);
+            $table->unsignedTinyInteger('tax_takeout')->default(8);
+
+            // Printing
+            $table->unsignedTinyInteger('paper_width')->default(80);
+            $table->boolean('auto_print_kitchen')->default(true);
+            $table->boolean('auto_print_receipt')->default(false);
+            $table->boolean('kitchen_prices')->default(false);
 
             $table->defaultFields();
         });

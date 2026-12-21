@@ -27,7 +27,7 @@ The restaurant's settings: one record.
 
 Table: `configurations`
 
-Fields: `name`, `description`, `logo`, `favicon`, `website`, `email`, `phone`, `address`, `copyright`, `facebook`, `youtube`, `twitter`, `instagram`, `linkedin`, `pinterest`, `google_plus`, `status` (`ConfigurationStatus`: `active`, `inactive`), plus `defaultFields()`.
+Fields: `restaurant_name`, `logo`, `registration_number` (invoice number, `T` + 13 digits), `receipt_footer`, `receipt_credit`, `tax_dine_in` (default 10), `tax_takeout` (default 8), `paper_width` (58 or 80, default 80), `auto_print_kitchen` (default on), `auto_print_receipt` (default off), `kitchen_prices` (default off), `status` (`ConfigurationStatus`: `active`, `inactive`), plus `defaultFields()`. There are no website, contact or social link fields.
 
 `socialLinks()` returns only the filled-in social URLs. Scopes: `scopeActive()`, `scopeWithoutArchived()`.
 
@@ -59,7 +59,7 @@ Fields: `name`, `description`, `logo`, `favicon`, `website`, `email`, `phone`, `
 | GET | `/tables` | `cms.tables.index` | `CMS/Frontend/tables/Index`. `?table=12` opens that table |
 | GET | `/settings` | `cms.settings.index` | `CMS/Frontend/settings/Index` |
 
-Both controllers authorize with `OrderPolicy::create`, which allows any core user.
+Both controllers authorize with `OrderPolicy::create`, which allows admin and staff users.
 
 ### Admin (`Routes/admin.php`, `web, auth, check`)
 
@@ -104,4 +104,4 @@ The `components/home/` and `components/cart/` folders are left over from the old
 ### Admin (`resources/js/Modules/CMS/admin/`)
 
 - **Tables** (`pages/tables/`, `components/tables/`): a grid of table cards (`TableCard`) with edit and delete. `TableForm` opens in a dialog with the table number and an "In use" switch.
-- **Settings** (`pages/configurations/Edit.tsx`, `components/configurations/ConfigurationForm.tsx`): one card with a "Restaurant" section (name, description, logo, favicon, contact details) and a "Social links" section.
+- **Settings** (`pages/configurations/Edit.tsx`, `components/configurations/ConfigurationForm.tsx`): cards for "On the receipt" (restaurant name, registration number, two closing lines), "Tax included in prices" (dine-in and take-out %), "Printing" (paper width, auto-print kitchen tickets, auto-print receipt after payment, prices on kitchen tickets) and "Logo". A live receipt preview sits beside them. A save without `status` keeps the record active.

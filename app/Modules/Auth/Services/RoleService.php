@@ -139,9 +139,9 @@ class RoleService
      * submitted role must satisfy, guarding this method against being
      * called directly with an out-of-scope or mistyped role:
      *
-     * - Its type must match the target user's own type (Customer users only
-     *   ever get customer-type roles, Company users only company-type, and
-     *   so on) — this holds for every actor, including an unrestricted
+     * - Its type must match the target user's own type (admin users only get
+     *   admin roles, staff users only staff roles) — this holds for every
+     *   actor, including an unrestricted
      *   Super Admin/Developer, since a role's type is a property of the
      *   target, not a privilege of the actor.
      * - For a restricted (non-unrestricted) actor, the role must also be
@@ -221,8 +221,7 @@ class RoleService
 
     /**
      * Get paginated users with their roles eager-loaded, scoped to the
-     * given actor's role-assignment scope (e.g. an Admin only sees core
-     * users) — backs the user-roles listing.
+     * given actor's role-assignment scope — backs the user-roles listing.
      */
     public function getPaginatedUsersWithRoles(
         User $actor,
@@ -257,7 +256,11 @@ class RoleService
             return $this->roleRepository->all();
         }
 
-        return $this->roleRepository->allOfType($scope->userType->value)
+        $roles = $scope->userType === null
+            ? $this->roleRepository->all()
+            : $this->roleRepository->allOfType($scope->userType->value);
+
+        return $roles
             ->filter(fn (Role $role) => $this->rolePolicy->scopeAllowsRoleAssignment($scope, $role))
             ->values();
     }
@@ -266,8 +269,8 @@ class RoleService
      * Roles the given actor may assign to this specific target user: their
      * own assignable roles (per assignableRoles()), further narrowed to the
      * target's own user type. A role can only ever be assigned to a user of
-     * the matching type — Customer users get customer-type roles, Company
-     * users get company-type roles, and so on — regardless of who is
+     * the matching type — admin users get admin roles, staff users get staff
+     * roles — regardless of who is
      * assigning it or how broad their own scope is. This is what backs the
      * role dropdown on the user role-assignment form.
      */
@@ -282,11 +285,10 @@ class RoleService
      * The single role type the given actor is confined to when browsing the
      * Roles list, or null if they may see every type:
      *
-     * - Admin: 'core' — only core-type roles.
-     * - Super Admin / Developer: null — no restriction, every type.
+     * - Super Admin / Developer / Manager: null — every type.
      * - Anyone who passed RolePolicy::viewAny() on a bare 'role.view'
      *   permission but resolved no assignment scope at all (a user with no
-     *   Super Admin, Developer or Admin role): NO_ACCESSIBLE_TYPE — a
+     *   Super Admin, Developer or Manager role): NO_ACCESSIBLE_TYPE — a
      *   sentinel that matches no real role, so they see nothing rather than
      *   every role. A null scope is NOT the same as being unrestricted.
      *
@@ -302,13 +304,13 @@ class RoleService
             return self::NO_ACCESSIBLE_TYPE;
         }
 
-        return $scope->unrestricted ? null : $scope->userType->value;
+        return $scope->unrestricted || $scope->userType === null ? null : $scope->userType->value;
     }
 
     /**
      * The role type values the given actor is allowed to view or manage in
      * the role management screens, per their assignment scope: every type
-     * for Super Admin/Developer, the core type for Admin, none otherwise —
+     * for Super Admin/Developer/Manager, none otherwise —
      * including anyone who passed RolePolicy::viewAny() on a bare 'role.view'
      * permission but resolved no assignment scope at all. A null scope is
      * never treated as "every type".
@@ -323,7 +325,7 @@ class RoleService
             return [];
         }
 
-        if ($scope->unrestricted) {
+        if ($scope->unrestricted || $scope->userType === null) {
             return array_map(fn (UserType $type) => $type->value, UserType::cases());
         }
 

@@ -89,11 +89,11 @@ class UserProfilePolicy
     /**
      * Resolve whether the actor's data scope covers user profiles.
      *
-     * Only core users manage users; every other type has no management access.
+     * Only admin users manage users; staff have no management access.
      * Role-based authorization is enforced through permission checks.
      */
     private function withinScope(User $user, ?UserProfile $userProfile = null): bool
     {
-        return $user->type === UserType::Core;
+        return $user->type === UserType::Admin;
     }
 }

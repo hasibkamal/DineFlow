@@ -10,8 +10,8 @@ beforeEach(function () {
 });
 
 test('authenticated users get the permission names granted via their role in the auth.permissions shared prop', function () {
-    $user = User::factory()->core()->create();
-    $user->assignRole(RolesEnum::SalesManager->value);
+    $user = User::factory()->admin()->create();
+    $user->assignRole(RolesEnum::Manager->value);
     $this->actingAs($user);
 
     $response = $this->get(route('profile.edit'));
@@ -20,13 +20,13 @@ test('authenticated users get the permission names granted via their role in the
     $response->assertInertia(function ($page) {
         $permissions = collect($page->toArray()['props']['auth']['permissions']);
 
-        expect($permissions)->toContain('order.view', 'product.view');
-        expect($permissions)->not->toContain('user-roles.access');
+        // A Manager may assign roles, so they also get the capability flag.
+        expect($permissions)->toContain('order.view', 'product.view', 'user-roles.access');
     });
 });
 
 test('a user with no role-assignment scope does not get the user-roles.access capability flag', function () {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $this->actingAs($user);
 
     $response = $this->get(route('profile.edit'));
@@ -40,7 +40,7 @@ test('a user with no role-assignment scope does not get the user-roles.access ca
 });
 
 test('the auth.user shared prop includes the user\'s profile relation', function () {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['dob' => '1990-05-15', 'city' => 'Dhaka', 'country' => 'Bangladesh']);
     $this->actingAs($user);
 

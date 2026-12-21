@@ -12,7 +12,7 @@ export type User = {
         country: string | null;
         [key: string]: unknown;
     } | null;
-    type?: 'core' | 'company' | 'vendor' | 'customer';
+    type?: 'admin' | 'staff';
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
     created_at: string;

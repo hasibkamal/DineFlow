@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Modules\CMS\Models\Configuration;
 use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderRound;
@@ -10,7 +11,7 @@ use Inertia\Testing\AssertableInertia;
 
 function orderingStaff(): User
 {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->staff()->create();
     $user->profile->update(['status' => UserStatus::Active]);
 
     return $user;
@@ -121,19 +122,20 @@ test('guests cannot send rounds', function () {
         ->assertRedirect(route('login'));
 });
 
-test('customers cannot send rounds', function () {
-    $customer = User::factory()->customer()->create();
-    $customer->profile->update(['status' => UserStatus::Active]);
+test('admin users can send rounds too', function () {
+    $admin = User::factory()->admin()->create();
+    $admin->profile->update(['status' => UserStatus::Active]);
     $curry = Product::factory()->create();
 
-    $this->actingAs($customer)
+    $this->actingAs($admin)
+        ->from('/')
         ->post(route('orders.store'), [
             'table_number' => '1',
             'lines' => [['product_id' => $curry->id, 'quantity' => 1]],
         ])
-        ->assertForbidden();
+        ->assertRedirect('/');
 
-    expect(Order::count())->toBe(0);
+    expect(Order::sole()->user_id)->toBe($admin->id);
 });
 
 test('the order history lists running orders and the rest of today\'s, newest first', function () {
@@ -165,9 +167,22 @@ test('guests cannot open the order history', function () {
     $this->get(route('orders.index'))->assertRedirect(route('login'));
 });
 
-test('customers cannot open the order history', function () {
-    $customer = User::factory()->customer()->create();
-    $customer->profile->update(['status' => UserStatus::Active]);
+test('pending staff cannot open the order history', function () {
+    $staff = User::factory()->staff()->create();
+    $staff->profile->update(['status' => UserStatus::Pending]);
 
-    $this->actingAs($customer)->get(route('orders.index'))->assertForbidden();
+    $this->actingAs($staff)->get(route('orders.index'))->assertRedirect(route('pending'));
+});
+
+test('a round waits for a manual print when kitchen tickets do not print automatically', function () {
+    Configuration::factory()->create(['auto_print_kitchen' => false]);
+    $product = Product::factory()->create(['price' => 500]);
+
+    $this->actingAs(orderingStaff())
+        ->post(route('orders.store'), [
+            'table_number' => '3',
+            'lines' => [['product_id' => $product->id, 'quantity' => 1]],
+        ]);
+
+    expect(Order::sole()->print_request)->toBeFalse();
 });

@@ -2,13 +2,13 @@
 
 **Path:** `app/Modules/User/`
 
-Manages extended user profile data beyond the core `User` model (`app/Models/User.php`), admin user management (create/edit/activate/deactivate/suspend/delete), and the self-service profile and account-status pages. Core users (restaurant staff and managers) are managed here; non-core users land on `/profile` after login.
+Manages extended user profile data beyond the core `User` model (`app/Models/User.php`), admin user management (create/edit/activate/deactivate/suspend/delete), and the self-service profile and account-status pages. Admin and staff users are both managed here.
 
 ## Enums
 
 | Enum | Values | Purpose |
 |------|--------|---------|
-| `UserType` | `core`, `company`, `customer`, `vendor` | Cast on `users.type`; drives role grouping (`RolesEnum::forType()`), post-login redirects and the user policy's data scope. Only `core` has roles defined; the Company, Vendor and Customer modules have been removed |
+| `UserType` | `admin`, `staff` | Cast on `users.type`; drives role grouping (`RolesEnum::forType()`), each type's default role (`defaultRole()`: Manager, Staff), post-login redirects and the user policy's data scope |
 | `UserStatus` | `active`, `inactive`, `suspended`, `pending` | Cast on `user_profiles.status`; enforced on every authenticated request by the `check` middleware |
 | `UserPermission` | see [Permissions](#permissions) | |
 
@@ -79,7 +79,7 @@ The inverse is `User::profile()` (HasOne). `HandleInertiaRequests` loads it on e
 
 ## Policies
 
-`UserProfilePolicy` pairs `user.*` permissions with a user-type check: only core users can manage users. Other types have no management access, whatever permissions they hold.
+`UserProfilePolicy` pairs `user.*` permissions with a user-type check: only admin users can manage users. Staff have no management access, whatever permissions they hold.
 
 | Ability | Permission |
 |---------|-----------|
@@ -89,7 +89,9 @@ The inverse is `User::profile()` (HasOne). `HandleInertiaRequests` loads it on e
 | `update`, `activate`, `deactivate`, `suspend` | `user.edit` |
 | `delete`, `deleteAny` (bulk), `restore`, `forceDelete` | `user.delete` |
 
-Actions routed with a `{user}` (`User`) binding — `destroy`, `activate`, `deactivate`, `suspend` — are authorized by `App\Modules\Auth\Policies\UserPolicy` instead, which checks `user.delete`, `user.activate`, `user.deactivate`, `user.suspend` respectively.
+Actions routed with a `{user}` (`User`) binding — `destroy`, `activate`, `deactivate`, `suspend` — are authorized by `App\Modules\Auth\Policies\UserPolicy` instead, which checks `user.delete`, `user.activate`, `user.deactivate`, `user.suspend` respectively. Nobody can deactivate their own account.
+
+**User type.** The store and update requests take `user_type` (`admin` or `staff`). A new user gets that type's default role (Manager or Staff). On update, a user whose roles already all match the chosen type keeps them; otherwise their roles are replaced with the type's default role. Super Admin and Developer users always stay admins with their own roles. Changing roles needs an actor whose assignable roles include the new role (see `RoleService::assignableRoles`); anyone else gets a `user_type` validation error.
 
 ## Permissions
 
@@ -151,8 +153,8 @@ GET    /api/users/{user}        (auth:sanctum)
 `resources/js/Modules/User/`
 
 - `admin/pages/users/`: `Index`, `Create`, `Show`, `Edit`.
-  - **Users list:** one row per user (avatar initial, name, role, status). "Add user" and the row's edit action open `UserForm` in a dialog.
-  - **`UserForm`** (`components/users/UserForm.tsx`): name, email, user type and password. When editing, the password is optional and the old one is kept when it is left empty. Profile details the form doesn't show (designation, documents, address, phone and so on) are kept: `UserProfileController::update` merges the stored values before saving.
+  - **Users list:** one row per user (avatar initial, name, role and email, Active/Deactivated pill) with Edit, Change password and Deactivate/Activate buttons. "Add user" and Edit open `UserForm` in a dialog, Change password opens `ChangePasswordForm`, and Deactivate asks for confirmation first.
+  - **`UserForm`** (`components/users/UserForm.tsx`): name, email, user type (Staff or Admin; locked for Super Admin and Developer) and, for new users, a password. Passwords are changed with Change password. Profile details the form doesn't show (designation, documents, address, phone and so on) are kept: `UserProfileController::update` merges the stored values before saving.
   - **User page** (`Show`): one card with the avatar, name, roles, status pill and a short list (email, phone, user type, roles, last sign-in, date added). The actions are:
     - **Edit:** opens `UserForm` in a dialog.
     - **Change password:** opens `ChangePasswordForm`, with the new password entered twice.

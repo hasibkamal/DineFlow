@@ -20,11 +20,11 @@ class OrderPolicy
     }
 
     /**
-     * Staff (core users) take orders on the staff ordering screen.
+     * Admin and staff users both take orders on the staff ordering screen.
      */
     public function create(User $user): bool
     {
-        return $user->type === UserType::Core;
+        return in_array($user->type, [UserType::Admin, UserType::Staff], true);
     }
 
     public function update(User $user, Order $order): bool

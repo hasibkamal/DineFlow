@@ -25,7 +25,7 @@ readonly class RoleDTO
         return new self(
             id: $data['id'] ?? null,
             name: $data['name'],
-            type: $data['type'] ?? UserType::Core->value,
+            type: $data['type'] ?? UserType::Staff->value,
             guard_name: $data['guard_name'] ?? 'web',
             permissions: $data['permissions'] ?? null,
         );

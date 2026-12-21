@@ -40,8 +40,7 @@ class UserPolicy
             return true;
         }
 
-        // Or fall back to role-assignment scope (e.g. a Company Admin
-        // viewing a user in their own company).
+        // Or fall back to role-assignment scope (e.g. a Manager).
         return $this->assignRoles($user, $target);
     }
 
@@ -105,11 +104,11 @@ class UserPolicy
     }
 
     /**
-     * Determine whether the user can deactivate a user.
+     * Determine whether the user can deactivate a user. Nobody can deactivate themselves.
      */
     public function deactivate(User $user, User $target): bool
     {
-        return $user->can(UserPermission::UserDeactivate->value);
+        return $user->can(UserPermission::UserDeactivate->value) && $user->isNot($target);
     }
 
     /**
@@ -126,9 +125,9 @@ class UserPolicy
      * Delegates to the same assignment scope RolePolicy computes for
      * assignRoles()/assignRole(): a null scope means no assignment access
      * whatsoever, regardless of target. This can't be a raw `user.*`
-     * permission check — Company/Vendor Admins are granted assignment
-     * access purely via their role (see RolePolicy::assignmentScopeFor()),
-     * not via any Spatie permission.
+     * permission check — assignment access comes from the Super Admin,
+     * Developer and Manager roles (see RolePolicy::assignmentScopeFor()),
+     * not from any Spatie permission.
      */
     public function assign(User $user): bool
     {
@@ -138,14 +137,11 @@ class UserPolicy
     /**
      * Determine whether the user can assign roles to a target user at all.
      *
-     * Encodes the target-level rules (user type + company/vendor
-     * ownership); which specific role types are assignable is checked
-     * separately by assignRole().
+     * Encodes the target-level rules; which specific roles are assignable
+     * is checked separately by assignRole().
      *
-     * - Super Admin / Developer: any target.
-     * - Admin: core-type targets only.
-     * - Company Admin: targets within their own company only.
-     * - Vendor Admin: targets within their own vendor only.
+     * - Super Admin / Developer / Manager: any target, admin or staff.
+     * - Anyone else: none.
      */
     public function assignRoles(User $user, User $target): bool
     {

@@ -14,22 +14,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
-    'name',
-    'description',
+    'restaurant_name',
     'logo',
-    'favicon',
-    'website',
-    'email',
-    'phone',
-    'address',
-    'copyright',
-    'facebook',
-    'youtube',
-    'twitter',
-    'instagram',
-    'linkedin',
-    'pinterest',
-    'google_plus',
+    'registration_number',
+    'receipt_footer',
+    'receipt_credit',
+    'tax_dine_in',
+    'tax_takeout',
+    'paper_width',
+    'auto_print_kitchen',
+    'auto_print_receipt',
+    'kitchen_prices',
     'status',
     'is_archive',
     'created_by',
@@ -48,6 +43,12 @@ class Configuration extends Model
     {
         return [
             'is_archive' => 'boolean',
+            'tax_dine_in' => 'integer',
+            'tax_takeout' => 'integer',
+            'paper_width' => 'integer',
+            'auto_print_kitchen' => 'boolean',
+            'auto_print_receipt' => 'boolean',
+            'kitchen_prices' => 'boolean',
             'status' => ConfigurationStatus::class,
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
@@ -75,34 +76,12 @@ class Configuration extends Model
         return $query->where('status', ConfigurationStatus::Active);
     }
 
-    public function socialLinks(): array
-    {
-        return array_filter([
-            'facebook' => $this->facebook,
-            'youtube' => $this->youtube,
-            'twitter' => $this->twitter,
-            'instagram' => $this->instagram,
-            'linkedin' => $this->linkedin,
-            'pinterest' => $this->pinterest,
-            'google_plus' => $this->google_plus,
-        ]);
-    }
-
     public function scopeWithoutArchived(Builder $query): Builder
     {
         return $query->where('is_archive', 0);
     }
 
     protected function logo(): Attribute
-    {
-        return Attribute::make(
-            get: fn (?string $value) => $value
-                ? ltrim($value, '/')
-                : null,
-        );
-    }
-
-    protected function favicon(): Attribute
     {
         return Attribute::make(
             get: fn (?string $value) => $value

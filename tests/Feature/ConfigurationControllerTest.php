@@ -47,34 +47,18 @@ test('authorised users can update configuration with the fields sent by the form
     $this->actingAs(createUserWithConfigurationPermissions());
 
     $this->put(route('admin.cms.configuration.update'), [
-        'name' => 'Website',
-        'description' => 'B2B marketplace',
+        'restaurant_name' => 'Website',
         'logo' => UploadedFile::fake()->image('logo.png'),
-        'favicon' => UploadedFile::fake()->image('favicon.png'),
-        'website' => 'https://website.com',
-        'email' => 'info@website.com',
-        'phone' => '+1 800 000 0000',
-        'address' => '123 Main St',
-        'copyright' => '© 2026 Website',
-        'facebook' => 'https://facebook.com/website',
-        'youtube' => 'https://youtube.com/@website',
-        'twitter' => 'https://twitter.com/website',
-        'instagram' => 'https://instagram.com/website',
-        'linkedin' => 'https://linkedin.com/company/website',
-        'pinterest' => 'https://pinterest.com/website',
-        'google_plus' => 'https://plus.google.com/website',
         'status' => 'active',
         'is_archive' => false,
     ])->assertRedirect(route('admin.cms.configuration.edit'));
 
     $this->assertDatabaseHas('configurations', [
-        'name' => 'Website',
-        'email' => 'info@website.com',
+        'restaurant_name' => 'Website',
     ]);
 
     $configuration = Configuration::query()->first();
     expect($configuration->logo)->not->toBeNull();
-    expect($configuration->favicon)->not->toBeNull();
 });
 
 test('updating configuration clears the configuration cache', function () {
@@ -82,8 +66,7 @@ test('updating configuration clears the configuration cache', function () {
     $this->actingAs(createUserWithConfigurationPermissions());
 
     $this->put(route('admin.cms.configuration.update'), [
-        'name' => 'Website',
-        'email' => 'info@website.com',
+        'restaurant_name' => 'Website',
         'status' => 'active',
         'is_archive' => false,
     ]);
@@ -91,23 +74,50 @@ test('updating configuration clears the configuration cache', function () {
     expect(Cache::has('configuration'))->toBeFalse();
 });
 
-test('update fails validation when email is invalid', function () {
+test('configurations no longer have the website, contact or social link columns', function () {
+    $removed = ['name', 'description', 'favicon', 'website', 'email', 'phone', 'address', 'copyright', 'facebook', 'youtube', 'twitter', 'instagram', 'linkedin', 'pinterest', 'google_plus'];
+
+    foreach ($removed as $column) {
+        expect(Schema::hasColumn('configurations', $column))->toBeFalse();
+    }
+
+    expect(Schema::hasColumn('configurations', 'restaurant_name'))->toBeTrue()
+        ->and((new Configuration)->getFillable())->not->toContain(...$removed);
+});
+
+test('updating configuration ignores the removed website and contact fields', function () {
     $this->actingAs(createUserWithConfigurationPermissions());
 
     $this->put(route('admin.cms.configuration.update'), [
+        'restaurant_name' => 'DineFlow',
         'email' => 'not-an-email',
-    ])->assertSessionHasErrors('email');
+        'phone' => '+1 800 000 0000',
+        'facebook' => 'https://facebook.com/website',
+    ])->assertSessionHasNoErrors();
+
+    expect(Configuration::query()->sole()->getAttributes())->not->toHaveKeys(['email', 'phone', 'facebook'])
+        ->and(Configuration::query()->sole()->restaurant_name)->toBe('DineFlow');
+
+    $this->get(route('admin.cms.configuration.edit'))
+        ->assertInertia(fn ($page) => $page
+            ->where('configuration.restaurant_name', 'DineFlow')
+            ->missing('configuration.name')
+            ->missing('configuration.phone')
+            ->missing('configuration.favicon')
+            ->missing('configuration.social_links'));
 });
 
-test('the seeded configuration and app defaults use the Website placeholder brand', function () {
+test('the seeded configuration uses the app name and the default receipt settings', function () {
     $this->seed(ConfigurationSeeder::class);
 
     $configuration = Configuration::query()->firstOrFail();
 
-    expect($configuration->name)->toBe('Website')
-        ->and($configuration->website)->toBe('https://website.com')
-        ->and($configuration->email)->toBe('info@website.com')
-        ->and($configuration->copyright)->toBe('© '.date('Y').' Website. All rights reserved.')
+    expect($configuration->restaurant_name)->toBe(config('app.name'))
+        ->and($configuration->receipt_footer)->toBe('Thank You')
+        ->and($configuration->receipt_credit)->toBe('© '.date('Y').' '.config('app.name'))
+        ->and($configuration->tax_dine_in)->toBe(10)
+        ->and($configuration->tax_takeout)->toBe(8)
+        ->and($configuration->paper_width)->toBe(80)
         ->and(file_exists(public_path('images/Website.png')))->toBeTrue()
         ->and(file_exists(public_path('images/IndustryBOM.png')))->toBeFalse();
 });
@@ -127,7 +137,7 @@ test('the configuration edit page no longer sends CEO or terms and conditions fi
     $this->get(route('admin.cms.configuration.edit'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('configuration.name')
+            ->has('configuration.restaurant_name')
             ->missing('configuration.ceo_name')
             ->missing('configuration.ceo_message')
             ->missing('configuration.ceo_photo')
@@ -140,8 +150,7 @@ test('updating configuration ignores submitted CEO and terms and conditions fiel
     $this->actingAs(createUserWithConfigurationPermissions());
 
     $this->put(route('admin.cms.configuration.update'), [
-        'name' => 'Website',
-        'email' => 'info@website.com',
+        'restaurant_name' => 'Website',
         'ceo_name' => 'Jane Doe',
         'ceo_message' => 'Hello',
         'ceo_photo' => UploadedFile::fake()->image('ceo.png'),
@@ -152,4 +161,74 @@ test('updating configuration ignores submitted CEO and terms and conditions fiel
 
     expect(Configuration::query()->sole()->getAttributes())->not->toHaveKeys(['ceo_name', 'ceo_message', 'ceo_photo', 'terms_conditions'])
         ->and(Storage::disk('public')->allFiles('configurations'))->toBe([]);
+});
+
+test('the receipt, tax and printing settings are saved', function () {
+    $this->actingAs(createUserWithConfigurationPermissions());
+
+    $this->put(route('admin.cms.configuration.update'), [
+        'restaurant_name' => 'DineFlow Kitchen',
+        'registration_number' => 'T1234567890123',
+        'receipt_footer' => 'Thank You',
+        'receipt_credit' => 'See you again',
+        'tax_dine_in' => 10,
+        'tax_takeout' => 8,
+        'paper_width' => 58,
+        'auto_print_kitchen' => '0',
+        'auto_print_receipt' => '1',
+        'kitchen_prices' => '1',
+    ])->assertSessionHasNoErrors();
+
+    $configuration = Configuration::query()->sole();
+
+    expect($configuration->registration_number)->toBe('T1234567890123')
+        ->and($configuration->receipt_footer)->toBe('Thank You')
+        ->and($configuration->receipt_credit)->toBe('See you again')
+        ->and($configuration->tax_dine_in)->toBe(10)
+        ->and($configuration->tax_takeout)->toBe(8)
+        ->and($configuration->paper_width)->toBe(58)
+        ->and($configuration->auto_print_kitchen)->toBeFalse()
+        ->and($configuration->auto_print_receipt)->toBeTrue()
+        ->and($configuration->kitchen_prices)->toBeTrue();
+
+    $this->get(route('admin.cms.configuration.edit'))
+        ->assertInertia(fn ($page) => $page
+            ->where('configuration.paper_width', 58)
+            ->where('configuration.kitchen_prices', true)
+            ->where('configuration.registration_number', 'T1234567890123'));
+});
+
+test('settings left out of the request fall back to the defaults', function () {
+    $this->actingAs(createUserWithConfigurationPermissions());
+
+    $this->put(route('admin.cms.configuration.update'), ['restaurant_name' => 'DineFlow'])->assertSessionHasNoErrors();
+
+    $configuration = Configuration::query()->sole();
+
+    expect($configuration->tax_dine_in)->toBe(10)
+        ->and($configuration->tax_takeout)->toBe(8)
+        ->and($configuration->paper_width)->toBe(80)
+        ->and($configuration->auto_print_kitchen)->toBeTrue()
+        ->and($configuration->auto_print_receipt)->toBeFalse();
+});
+
+test('the receipt and tax settings are validated', function (array $input, string $field) {
+    $this->actingAs(createUserWithConfigurationPermissions());
+
+    $this->put(route('admin.cms.configuration.update'), $input)->assertSessionHasErrors($field);
+})->with([
+    'registration number without T' => [['registration_number' => '1234567890123'], 'registration_number'],
+    'registration number too short' => [['registration_number' => 'T123'], 'registration_number'],
+    'tax over 100' => [['tax_dine_in' => 101], 'tax_dine_in'],
+    'negative tax' => [['tax_takeout' => -1], 'tax_takeout'],
+    'other paper width' => [['paper_width' => 72], 'paper_width'],
+]);
+
+test('saving without a status keeps the configuration active', function () {
+    $this->actingAs(createUserWithConfigurationPermissions());
+
+    $this->put(route('admin.cms.configuration.update'), ['restaurant_name' => 'DineFlow'])->assertSessionHasNoErrors();
+    $this->get(route('admin.cms.configuration.edit'))->assertOk();
+
+    expect(Configuration::query()->sole()->status->value)->toBe('active');
 });

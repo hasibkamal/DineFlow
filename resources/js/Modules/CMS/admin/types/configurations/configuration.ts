@@ -2,22 +2,21 @@ export type ConfigurationStatus = 'active' | 'inactive';
 
 export interface Configuration {
     id: number;
-    name: string | null;
-    description: string | null;
+    restaurant_name: string | null;
     logo: string | null;
-    favicon: string | null;
-    website: string | null;
-    email: string | null;
-    phone: string | null;
-    address: string | null;
-    copyright: string | null;
-    facebook: string | null;
-    youtube: string | null;
-    twitter: string | null;
-    instagram: string | null;
-    linkedin: string | null;
-    pinterest: string | null;
-    google_plus: string | null;
+    /** Invoice registration number on receipts: T and 13 digits. */
+    registration_number: string | null;
+    /** The receipt's closing line and second closing line. */
+    receipt_footer: string | null;
+    receipt_credit: string | null;
+    /** Tax included in prices, in percent. */
+    tax_dine_in: number;
+    tax_takeout: number;
+    /** Receipt paper width in mm. */
+    paper_width: 58 | 80;
+    auto_print_kitchen: boolean;
+    auto_print_receipt: boolean;
+    kitchen_prices: boolean;
     status: ConfigurationStatus | null;
     is_archive: boolean;
     created_by: number | null;
@@ -27,22 +26,17 @@ export interface Configuration {
 }
 
 export interface ConfigurationFormData {
-    name: string;
-    description: string;
+    restaurant_name: string;
     logo: File | null;
-    favicon: File | null;
-    website: string;
-    email: string;
-    phone: string;
-    address: string;
-    copyright: string;
-    facebook: string;
-    youtube: string;
-    twitter: string;
-    instagram: string;
-    linkedin: string;
-    pinterest: string;
-    google_plus: string;
+    registration_number: string;
+    receipt_footer: string;
+    receipt_credit: string;
+    tax_dine_in: number | '';
+    tax_takeout: number | '';
+    paper_width: 58 | 80;
+    auto_print_kitchen: boolean;
+    auto_print_receipt: boolean;
+    kitchen_prices: boolean;
     status: ConfigurationStatus;
     is_archive: boolean;
     _method: string;

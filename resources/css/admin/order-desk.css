@@ -74,7 +74,7 @@
 .od .stepper.edit { background: var(--main); color: #fff; }
 
 /* ---------- inputs ---------- */
-.od input:not([type='checkbox']),
+.od input:not([type='checkbox']):not([type='file']),
 .od select {
     width: 100%;
     height: 50px;
@@ -84,7 +84,7 @@
     background: #fff;
     font-size: 16px;
 }
-.od input:not([type='checkbox']):focus,
+.od input:not([type='checkbox']):not([type='file']):focus,
 .od select:focus { border-color: var(--main); outline: none; }
 .od label { display: block; font-weight: 700; font-size: 14px; }
 .od .err { color: var(--red); font-weight: 700; font-size: 14px; }
@@ -254,7 +254,6 @@
 .ticket .tk-n b { display: block; font-size: 17px; font-weight: 800; line-height: 1.25; }
 .ticket.void .tk-n b { text-decoration: line-through 2px; }
 .ticket .tk-p { white-space: nowrap; }
-.ticket .tk-center { text-align: center; }
 .ticket .tk-store { text-align: center; font-size: 19px; font-weight: 800; line-height: 1.2; }
 .ticket .tk-box { border-top: 2px dashed #000; padding: 8px 0; }
 .ticket .tk-box .big { font-size: 20px; font-weight: 900; }
@@ -333,4 +332,49 @@
     .od .tot .t { width: 100%; }
     .od .tot .t dd { font-size: 28px; }
     .od .tot dd { font-size: 18px; }
+}
+
+/* ---------- settings and users ---------- */
+.od .card h2 { font-size: 16px; font-weight: 800; }
+.od.sett { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; max-width: 1080px; }
+.od.sett > div { display: grid; gap: 14px; }
+.od.sett .card { display: grid; gap: 10px; }
+.od.sett > aside { position: sticky; top: 72px; }
+.od .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; font-size: 15px; font-weight: 600; }
+.od .row label, .od label.row { font-size: 15px; font-weight: 600; }
+.od .pct { display: flex; align-items: center; gap: 6px; }
+.od .pct input { width: 76px !important; text-align: right; }
+.od .sw { appearance: none; -webkit-appearance: none; width: 46px; height: 28px; border-radius: 14px; background: #aeb8c3; position: relative; cursor: pointer; flex: none; transition: background 0.15s; }
+.od .sw::after { content: ''; position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #fff; left: 3px; top: 3px; transition: transform 0.15s; }
+.od .sw:checked { background: var(--main); }
+.od .sw:checked::after { transform: translateX(18px); }
+.od .sw:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+
+.od.narrow { max-width: 860px; }
+.od.narrow .hint { flex: 1; min-width: 200px; margin: 0; }
+.od .rows { padding: 4px 16px; }
+.od .rows li { display: flex; align-items: center; gap: 10px; min-height: 64px; }
+.od .rows li + li { border-top: 1px solid #ebeef2; }
+.od .rn { flex: 1; text-align: left; min-width: 0; line-height: 1.35; }
+.od .rn b, .od .rn small { display: block; }
+.od .rn small { color: var(--soft); font-size: 14px; }
+.od .av { width: 40px; height: 40px; border-radius: 50%; background: var(--main-l); color: var(--main-d); font-weight: 800; display: grid; place-items: center; flex: none; }
+.od .ua { display: flex; gap: 6px; }
+.od .us .off .rn, .od .us .off .av { opacity: 0.55; }
+.od .st-ok { background: var(--green-l); color: #12583a; }
+.od .st-no { background: var(--red-l); color: #8e1c1c; }
+
+@media (min-width: 700px) and (max-width: 960px) {
+    .od.sett { grid-template-columns: 1fr; }
+    .od.sett > aside { position: static; }
+    .od .ua .btn { padding-inline: 9px; }
+}
+
+@media (max-width: 699px) {
+    .od.sett { grid-template-columns: 1fr; }
+    .od.sett > aside { position: static; }
+    .od .rows { padding: 2px 12px; }
+    .od .us li { flex-wrap: wrap; padding: 12px 0; }
+    .od .ua { width: 100%; flex-wrap: wrap; }
+    .od .ua .btn { flex: 1; }
 }

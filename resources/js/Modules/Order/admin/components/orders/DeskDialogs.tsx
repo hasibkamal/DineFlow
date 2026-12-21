@@ -18,7 +18,7 @@ import {
 } from '../../composables/orders/desk';
 import type { Method, Pay, Slip } from '../../composables/orders/desk';
 import type { Option, Order } from '../../types/orders/order';
-import Ticket from './Ticket';
+import Ticket, { useReceiptSettings } from './Ticket';
 
 /* ---------- the shell every desk dialog uses ---------- */
 
@@ -76,6 +76,8 @@ export interface PrintJob {
     seg?: boolean;
     /** Right after a payment: "Payment saved" with a No receipt button. */
     paid?: boolean;
+    /** Send it to the printer straight away (print the receipt automatically after payment). */
+    auto?: boolean;
 }
 
 type Step = 'ready' | 'printing' | 'done' | 'failed';
@@ -102,12 +104,12 @@ export function PrintDialog({
 }
 
 function PrintFlow({ job, onClose }: { job: PrintJob; onClose: () => void }) {
-    const [step, setStep] = useState<Step>('ready');
+    const settings = useReceiptSettings();
+    const [step, setStep] = useState<Step>(job.auto ? 'printing' : 'ready');
     const [copies, setCopies] = useState(1);
     const [kind, setKind] = useState<Slip['kind']>(job.slip.kind);
     const timer = useRef<number | undefined>(undefined);
-
-    useEffect(() => () => window.clearTimeout(timer.current), []);
+    const sentAutomatically = useRef(false);
 
     const slip =
         job.seg && kind !== job.slip.kind
@@ -116,12 +118,17 @@ function PrintFlow({ job, onClose }: { job: PrintJob; onClose: () => void }) {
                   kind as 'bill' | 'receipt',
                   job.slip.got,
                   job.slip.pay,
+                  settings,
               )
             : job.slip;
 
     const print = () => {
-        const started = Date.now();
         setStep('printing');
+        send();
+    };
+
+    const send = () => {
+        const started = Date.now();
         router.post(
             orders.printRequest.url(slip.order.id),
             {
@@ -152,6 +159,17 @@ function PrintFlow({ job, onClose }: { job: PrintJob; onClose: () => void }) {
             },
         );
     };
+
+    useEffect(() => {
+        if (job.auto && !sentAutomatically.current) {
+            sentAutomatically.current = true;
+            send();
+        }
+
+        return () => window.clearTimeout(timer.current);
+        // Sent once, when the dialog opens.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const change =
         job.paid && slip.pay && slip.got > slip.pay.cash

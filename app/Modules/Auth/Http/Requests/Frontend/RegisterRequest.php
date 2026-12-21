@@ -13,8 +13,8 @@ use Illuminate\Validation\Rule;
  * Fortify owns the /register HTTP route; RegisterController::create() is
  * bound as the CreatesNewUsers implementation (see FortifyServiceProvider),
  * so this request is never resolved through routing and only supplies
- * validation rules. Self-registration creates customer accounts only: the
- * Company and Vendor modules have been removed.
+ * validation rules. Self-registration creates staff accounts only, which
+ * stay pending until an admin activates them.
  */
 class RegisterRequest extends FormRequest
 {
@@ -29,7 +29,7 @@ class RegisterRequest extends FormRequest
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
             'phone' => ['required', 'string', 'max:50', Rule::unique('users', 'phone')],
-            'type' => ['nullable', 'string', Rule::in([UserType::Customer->value])],
+            'type' => ['nullable', 'string', Rule::in([UserType::Staff->value])],
         ];
     }
 }

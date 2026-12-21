@@ -14,10 +14,10 @@ use Spatie\Permission\Models\Role;
 function coreDashboardUser(bool $withPermission = true): User
 {
     $permission = Permission::firstOrCreate(['name' => DashboardPermission::CoreView->value]);
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
 
-    $role = Role::firstOrCreate(['name' => RolesEnum::Admin->value, 'type' => UserType::Core->value]);
+    $role = Role::firstOrCreate(['name' => RolesEnum::Manager->value, 'type' => UserType::Admin->value]);
     $user->assignRole($role);
 
     if ($withPermission) {
@@ -89,13 +89,13 @@ test('only the core dashboard route and permission remain', function () {
         ->and(DashboardPermission::values())->toBe(['dashboard.core.view']);
 });
 
-test('non-core users are sent to their profile after login', function () {
-    $user = User::factory()->customer()->create();
+test('staff users are sent to the staff screen after login, not the dashboard', function () {
+    $user = User::factory()->staff()->create();
 
     $this->post(route('login.store'), [
         'email' => $user->email,
         'password' => 'password',
-    ])->assertRedirect(route('profile'));
+    ])->assertRedirect(route('cms.tables.index'));
 });
 
 test('the dashboard counts only the remaining product statuses', function () {

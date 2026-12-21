@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->enum('type', ['customer', 'company', 'vendor', 'core'])->default('customer');
+            $table->enum('type', ['admin', 'staff'])->default('staff');
             $table->string('name');
             $table->string('email')->unique();
             $table->dateTime('email_verified_at')->nullable();

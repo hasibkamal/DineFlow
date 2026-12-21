@@ -11,7 +11,7 @@ return new class extends Migration
     {
         Schema::create('roles', function (Blueprint $table) {
             $table->id();
-            $table->string('type')->default(UserType::Core->value);
+            $table->string('type')->default(UserType::Staff->value);
             $table->string('name');
             $table->string('guard_name')->default('web');
             $table->timestamps();

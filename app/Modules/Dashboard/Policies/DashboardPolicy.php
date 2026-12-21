@@ -13,6 +13,6 @@ class DashboardPolicy
      */
     public function viewCore(User $user): bool
     {
-        return $user->can(DashboardPermission::CoreView->value) && $user->type() === UserType::Core;
+        return $user->can(DashboardPermission::CoreView->value) && $user->type() === UserType::Admin;
     }
 }

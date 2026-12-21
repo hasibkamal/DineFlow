@@ -12,12 +12,12 @@ test('users index lists every user, including ones without a profile', function 
     $admin = User::factory()->create();
     $this->actingAs($admin);
 
-    $withProfile = User::factory()->create(['type' => 'customer', 'name' => 'Has Profile']);
+    $withProfile = User::factory()->create(['type' => 'staff', 'name' => 'Has Profile']);
     $withProfile->profile->update([
         'alternative_email' => 'alt@example.com',
     ]);
 
-    $withoutProfile = User::factory()->create(['type' => 'core', 'name' => 'No Profile']);
+    $withoutProfile = User::factory()->create(['type' => 'admin', 'name' => 'No Profile']);
 
     $response = $this->get(route('users.index'));
 

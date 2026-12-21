@@ -13,11 +13,14 @@ import { email } from '@/routes/password';
 export default function ForgotPassword({ status }: { status?: string }) {
     const { configuration } = usePage<{
         configuration?: {
-            configuration: { logo: string | null; name: string | null };
+            configuration: {
+                logo: string | null;
+                restaurant_name: string | null;
+            };
         };
     }>().props;
     const site = configuration?.configuration;
-    const siteName = site?.name ?? undefined;
+    const siteName = site?.restaurant_name ?? undefined;
     const logoSrc = site?.logo ? `/storage/${site.logo}` : undefined;
 
     return (

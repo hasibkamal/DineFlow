@@ -13,12 +13,17 @@ import { store, update } from '@/routes/users';
 
 import type { UserProfile, UserType } from '../../types/users/user-profile';
 
-const USER_TYPES: { value: UserType; label: string }[] = [
-    { value: 'core', label: 'Core' },
-    { value: 'customer', label: 'Customer' },
-    { value: 'company', label: 'Company' },
-    { value: 'vendor', label: 'Vendor' },
-];
+/** Roles the user type select cannot change: these users always stay admins. */
+const PROTECTED_ROLES = ['Super Admin', 'Developer'];
+
+/** What the users list shows as the user's role: their main role, or their type. */
+export const roleLabel = (
+    roles: string[] = [],
+    type?: UserType | null,
+): string =>
+    PROTECTED_ROLES.find((role) => roles.includes(role)) ??
+    roles[0] ??
+    (type === 'admin' ? 'Admin' : 'Staff');
 
 interface UserFormData {
     name: string;
@@ -29,7 +34,8 @@ interface UserFormData {
 
 /**
  * The add/edit user form from the admin design: name, the email the user signs
- * in with, user type and password. Profile details stay as they are.
+ * in with, user type (admin users get the Manager role, staff the Staff role)
+ * and, for a new user, the password. Profile details stay as they are.
  */
 export function UserForm({
     user,
@@ -42,11 +48,14 @@ export function UserForm({
     onSaved?: () => void;
 }) {
     const isNew = !user;
+    const protectedRole = PROTECTED_ROLES.find((role) =>
+        user?.roles.includes(role),
+    );
     const { data, setData, submit, transform, processing, errors } =
         useForm<UserFormData>({
             name: user?.name ?? '',
             email: user?.email ?? '',
-            user_type: user?.user_type ?? 'core',
+            user_type: user?.user_type ?? 'staff',
             password: '',
         });
 
@@ -105,40 +114,41 @@ export function UserForm({
                 label="User type"
                 error={errors.user_type}
             >
-                <FormSelect
-                    id="user-type"
-                    value={data.user_type}
-                    onChange={(e) =>
-                        setData('user_type', e.target.value as UserType)
-                    }
-                    invalid={Boolean(errors.user_type)}
-                >
-                    {USER_TYPES.map((type) => (
-                        <option key={type.value} value={type.value}>
-                            {type.label}
-                        </option>
-                    ))}
-                </FormSelect>
+                {protectedRole ? (
+                    <FormSelect id="user-type" value="protected" disabled>
+                        <option value="protected">{protectedRole}</option>
+                    </FormSelect>
+                ) : (
+                    <FormSelect
+                        id="user-type"
+                        value={data.user_type}
+                        onChange={(e) =>
+                            setData('user_type', e.target.value as UserType)
+                        }
+                        invalid={Boolean(errors.user_type)}
+                    >
+                        <option value="staff">Staff</option>
+                        <option value="admin">Admin</option>
+                    </FormSelect>
+                )}
             </FormField>
 
-            <FormField
-                id="user-password"
-                label={
-                    isNew
-                        ? 'Password'
-                        : 'New password (leave empty to keep the old one)'
-                }
-                error={errors.password}
-            >
-                <FormInput
+            {isNew ? (
+                <FormField
                     id="user-password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={data.password}
-                    onChange={(e) => setData('password', e.target.value)}
-                    invalid={Boolean(errors.password)}
-                />
-            </FormField>
+                    label="Password"
+                    error={errors.password}
+                >
+                    <FormInput
+                        id="user-password"
+                        type="password"
+                        autoComplete="new-password"
+                        value={data.password}
+                        onChange={(e) => setData('password', e.target.value)}
+                        invalid={Boolean(errors.password)}
+                    />
+                </FormField>
+            ) : null}
 
             <SubmitButton processing={processing} className="mt-1">
                 Save user

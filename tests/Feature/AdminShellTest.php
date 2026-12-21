@@ -35,10 +35,10 @@ function shellAdmin(array $permissions): User
 {
     collect($permissions)->each(fn (string $name) => Permission::firstOrCreate(['name' => $name]));
 
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
 
-    $role = Role::firstOrCreate(['name' => RolesEnum::Admin->value, 'type' => UserType::Core->value]);
+    $role = Role::firstOrCreate(['name' => RolesEnum::Manager->value, 'type' => UserType::Admin->value]);
     $role->syncPermissions($permissions);
     $user->assignRole($role);
 

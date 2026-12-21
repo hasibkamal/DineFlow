@@ -44,7 +44,7 @@ class AuthService
     }
 
     /**
-     * Create a new customer account along with its user profile, mirroring
+     * Create a new staff account along with its user profile, mirroring
      * the admin "create user" flow in UserProfileService. Every
      * self-registered account starts out pending and gets no admin role:
      * the self-service profile pages it uses need none.

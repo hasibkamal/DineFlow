@@ -2,7 +2,7 @@
  * Canonical type definitions for the User module.
  *
  * Source of truth: UserResource.php → toArray()
- * Used by: Show, Edit, Index, UserCreateForm, UserEditForm, useUsersTable
+ * Used by: Show, Edit, Index, UserCreateForm, UserEditForm
  *
  * Import path aliases:
  *   pages / hooks  → '@/Modules/User/admin'  (re-exported from index)
@@ -12,7 +12,7 @@
 // ─── Profile type ────────────────────────────────────────────────────────────
 
 /** Values that live on the users table (users.type). */
-export type UserType = 'customer' | 'company' | 'vendor' | 'core';
+export type UserType = 'admin' | 'staff';
 
 // ─── Core entity ─────────────────────────────────────────────────────────────
 

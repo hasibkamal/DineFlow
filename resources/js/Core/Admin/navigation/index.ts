@@ -3,7 +3,7 @@ import { can } from '@/Core/Shared/utils/permission';
 export type NavigationType = 'root' | 'group' | 'collapse' | 'item' | 'divider';
 
 /** Mirrors the backend `App\Modules\User\Enums\UserType` string values. */
-export type UserType = 'core' | 'company' | 'vendor' | 'customer';
+export type UserType = 'admin' | 'staff';
 
 export interface NavigationTree {
     id: string;
@@ -45,7 +45,7 @@ export const navigation: NavigationTree[] = [
         path: '/admin/dashboard/core',
         title: 'Dashboard',
         icon: 'dashboard',
-        userTypes: ['core'],
+        userTypes: ['admin'],
         permission: 'dashboard.core.view',
     },
     {
@@ -94,14 +94,6 @@ export const navigation: NavigationTree[] = [
                 path: '/admin/transactions',
                 title: 'Transactions',
                 icon: 'transactions',
-                permission: 'order.view',
-            },
-            {
-                id: 'orders.all',
-                type: 'item',
-                path: '/admin/orders',
-                title: 'All orders',
-                icon: 'bag',
                 permission: 'order.view',
             },
         ],

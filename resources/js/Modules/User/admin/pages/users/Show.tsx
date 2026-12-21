@@ -103,7 +103,7 @@ export default function AdminUsersShow({ user }: { user: UserProfile }) {
     };
     // Status actions are offered to core admins, and never on their own account.
     const statusActions =
-        auth.user.type === 'core' && !isSelf
+        auth.user.type === 'admin' && !isSelf
             ? (AVAILABLE_ACTIONS[status] ?? []).filter((a) => permitted[a])
             : [];
 
@@ -150,7 +150,7 @@ export default function AdminUsersShow({ user }: { user: UserProfile }) {
     const details: [string, string][] = [
         ['Email', user.email ?? '—'],
         ['Phone', user.phone || '—'],
-        ['User type', titleCase(user.user_type ?? 'core')],
+        ['User type', titleCase(user.user_type ?? 'staff')],
         ['Roles', roleNames || '—'],
         ['Last sign-in', formatDate(user.last_login_at)],
         ['Added', formatDate(user.created_at)],
@@ -184,7 +184,7 @@ export default function AdminUsersShow({ user }: { user: UserProfile }) {
                             </h2>
                             <p className="truncate text-sm text-[#58636F]">
                                 {roleNames ||
-                                    titleCase(user.user_type ?? 'core')}
+                                    titleCase(user.user_type ?? 'staff')}
                             </p>
                         </div>
                         {status && (

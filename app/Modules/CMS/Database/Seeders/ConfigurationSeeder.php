@@ -18,12 +18,12 @@ class ConfigurationSeeder extends Seeder
         $user = User::first() ?? User::factory()->create();
 
         Configuration::create([
-            'name' => 'Website',
-            'description' => 'The leading B2B industrial marketplace connecting buyers and suppliers.',
-            'website' => 'https://website.com',
-            'email' => 'info@website.com',
-            'phone' => '+1 800 000 0000',
-            'copyright' => '© '.date('Y').' Website. All rights reserved.',
+            'restaurant_name' => config('app.name'),
+            'receipt_footer' => 'Thank You',
+            'receipt_credit' => '© '.date('Y').' '.config('app.name'),
+            'tax_dine_in' => 10,
+            'tax_takeout' => 8,
+            'paper_width' => 80,
             'status' => ConfigurationStatus::Active,
             'is_archive' => false,
             'created_by' => $user->id,

@@ -10,7 +10,7 @@ use Spatie\Permission\Models\Role as SpatieRole;
  * Application Role model.
  *
  * Extends Spatie's base Role model with the application-specific `type`
- * column (core, company, customer, vendor), used to scope roles to a user type.
+ * column (admin or staff), used to scope roles to a user type.
  *
  * @property UserType $type
  */

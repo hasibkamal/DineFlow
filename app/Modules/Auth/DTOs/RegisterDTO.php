@@ -10,7 +10,7 @@ readonly class RegisterDTO
         public string $name,
         public string $email,
         public string $password,
-        public string $type = UserType::Customer->value,
+        public string $type = UserType::Staff->value,
         public ?string $phone = null,
     ) {}
 
@@ -23,7 +23,7 @@ readonly class RegisterDTO
             name: $data['name'],
             email: $data['email'],
             password: $data['password'],
-            type: $data['type'] ?? UserType::Customer->value,
+            type: $data['type'] ?? UserType::Staff->value,
             phone: $data['phone'] ?? null,
         );
     }

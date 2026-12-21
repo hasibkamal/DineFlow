@@ -20,7 +20,7 @@ class UserProfileResource extends JsonResource
             'id' => $this->id,
             'user_id' => $this->user_id,
             // The account's type; user_profiles has no type column of its own.
-            'type' => $this->user?->type ?? UserType::Core,
+            'type' => $this->user?->type ?? UserType::Staff,
 
             'designation' => $this->designation,
             'code' => $this->code,

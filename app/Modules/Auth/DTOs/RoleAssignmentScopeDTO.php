@@ -9,7 +9,8 @@ use App\Modules\User\Enums\UserType;
  * resolved by RolePolicy::assignmentScopeFor().
  *
  * `unrestricted` covers Super Admin / Developer (any user, any role type).
- * Otherwise `userType` narrows the actor to a single user type.
+ * Otherwise `userType` narrows the actor to a single user type; null means
+ * every type (a Manager), still without Super Admin/Developer roles.
  */
 readonly class RoleAssignmentScopeDTO
 {

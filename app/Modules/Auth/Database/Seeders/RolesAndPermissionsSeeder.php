@@ -22,7 +22,8 @@ class RolesAndPermissionsSeeder extends Seeder
         $this->createPermissions();
         $this->createRoles();
 
-        $this->assignRolePermissions('rbac.core', UserType::Core);
+        $this->assignRolePermissions('rbac.admin', UserType::Admin);
+        $this->assignRolePermissions('rbac.staff', UserType::Staff);
     }
 
     /**

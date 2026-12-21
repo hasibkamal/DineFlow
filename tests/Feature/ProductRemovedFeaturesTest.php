@@ -47,9 +47,9 @@ test('the admin category list no longer exposes departments or sub-category coun
 
     $permissions = collect(['product.category.view', 'product.category.view-all'])
         ->map(fn (string $name) => Permission::firstOrCreate(['name' => $name]));
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
-    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Admin->value, 'type' => UserType::Core->value])->givePermissionTo($permissions));
+    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Manager->value, 'type' => UserType::Admin->value])->givePermissionTo($permissions));
 
     $category = ProductCategory::factory()->create(['created_by' => null, 'updated_by' => null]);
 
@@ -118,9 +118,9 @@ test('a product can be stored without a sub-category or currency', function () {
 
     $permissions = collect(['product.create', 'product.view', 'product.view-all'])
         ->map(fn (string $name) => Permission::firstOrCreate(['name' => $name]));
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
-    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Admin->value, 'type' => UserType::Core->value])->givePermissionTo($permissions));
+    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Manager->value, 'type' => UserType::Admin->value])->givePermissionTo($permissions));
 
     $category = ProductCategory::factory()->create(['created_by' => null, 'updated_by' => null]);
 
@@ -158,9 +158,9 @@ test('storing a product ignores the removed fields and keeps its price', functio
 
     $permissions = collect(['product.create', 'product.view', 'product.view-all'])
         ->map(fn (string $name) => Permission::firstOrCreate(['name' => $name]));
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
-    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Admin->value, 'type' => UserType::Core->value])->givePermissionTo($permissions));
+    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Manager->value, 'type' => UserType::Admin->value])->givePermissionTo($permissions));
 
     $category = ProductCategory::factory()->create(['created_by' => null, 'updated_by' => null]);
 
@@ -188,9 +188,9 @@ test('the admin product form no longer receives price type, unit or country opti
 
     $permissions = collect(['product.create', 'product.view', 'product.view-all'])
         ->map(fn (string $name) => Permission::firstOrCreate(['name' => $name]));
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
-    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Admin->value, 'type' => UserType::Core->value])->givePermissionTo($permissions));
+    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Manager->value, 'type' => UserType::Admin->value])->givePermissionTo($permissions));
 
     $this->actingAs($user)
         ->get(route('admin.products.create'))
@@ -230,9 +230,9 @@ test('the admin product list ignores a stale price sort', function () {
 
     $permissions = collect(['product.view', 'product.view-all'])
         ->map(fn (string $name) => Permission::firstOrCreate(['name' => $name]));
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
-    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Admin->value, 'type' => UserType::Core->value])->givePermissionTo($permissions));
+    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Manager->value, 'type' => UserType::Admin->value])->givePermissionTo($permissions));
     Product::factory()->count(2)->create();
 
     $this->actingAs($user)
@@ -254,9 +254,9 @@ test('products ignore submitted attributes and the removed descriptive fields', 
 
     $permissions = collect(['product.create', 'product.view', 'product.view-all'])
         ->map(fn (string $name) => Permission::firstOrCreate(['name' => $name]));
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['status' => UserStatus::Active]);
-    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Admin->value, 'type' => UserType::Core->value])->givePermissionTo($permissions));
+    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Manager->value, 'type' => UserType::Admin->value])->givePermissionTo($permissions));
     $category = ProductCategory::factory()->create(['created_by' => null, 'updated_by' => null]);
 
     $this->actingAs($user)

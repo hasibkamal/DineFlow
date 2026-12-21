@@ -1,12 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Mail, MapPin, Phone } from 'lucide-react';
-import {
-    XIcon,
-    FacebookIcon,
-    LinkedinIcon,
-    PinterestIcon,
-    WhatsappIcon,
-} from 'react-share';
+import { XIcon, FacebookIcon, LinkedinIcon, PinterestIcon } from 'react-share';
 
 //internal imports
 import ImageWithFallback from '@/Core/Frontend/components/ImageWithFallback';
@@ -15,13 +8,8 @@ import { buildCategoryProductsUrl } from '@/Core/Frontend/utils/productLinks';
 /** Shape of the `configuration` prop shared by `HandleInertiaRequests::share()`, sourced from the `configuration()` helper. */
 interface ConfigurationPayload {
     configuration: {
-        name: string | null;
-        description: string | null;
+        restaurant_name: string | null;
         logo: string | null;
-        email: string | null;
-        phone: string | null;
-        address: string | null;
-        copyright: string | null;
     };
     categories: {
         id: number;
@@ -72,7 +60,6 @@ const SOCIAL_LINKS = [
     { href: 'x.com', label: 'X', Icon: XIcon },
     { href: 'linkedin.com', label: 'LinkedIn', Icon: LinkedinIcon },
     { href: 'pinterest.com', label: 'Pinterest', Icon: PinterestIcon },
-    { href: 'wa.me', label: 'WhatsApp', Icon: WhatsappIcon },
 ] as const;
 
 export function Footer() {
@@ -83,9 +70,7 @@ export function Footer() {
     const site = configuration?.configuration;
     const categories = configuration?.categories ?? [];
     const products = configuration?.products ?? [];
-    const storeName = site?.name ?? 'Store';
-    // WhatsApp's click-to-chat link needs the number in international format, digits only.
-    const whatsappNumber = (site?.phone ?? '').replace(/\D/g, '');
+    const storeName = site?.restaurant_name || 'Store';
 
     return (
         <footer className="relative isolate overflow-hidden bg-gray-950 text-gray-300">
@@ -114,7 +99,7 @@ export function Footer() {
             <div className="mx-auto max-w-screen-2xl px-4 sm:px-6 xl:px-10">
                 {/* 12 tracks only from `lg`, split evenly between the three columns. */}
                 <div className="grid grid-cols-1 gap-10 py-12 sm:grid-cols-2 lg:grid-cols-12 lg:gap-x-6 lg:py-16 xl:gap-x-8">
-                    {/* Brand + store details */}
+                    {/* Brand */}
                     <div className="min-w-0 sm:col-span-2 lg:col-span-4">
                         {/* Logo plate — a gradient hairline frame around a white card, with a
                             soft primary halo behind it that brightens on hover. */}
@@ -139,45 +124,6 @@ export function Footer() {
                                 />
                             </span>
                         </Link>
-
-                        {site?.description && (
-                            <p className="mt-6 max-w-md text-sm leading-relaxed text-gray-300">
-                                {site.description}
-                            </p>
-                        )}
-
-                        <ul className="mt-6 space-y-3.5 text-sm">
-                            {site?.address && (
-                                <li className="flex items-start gap-3">
-                                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                                    <span className="min-w-0 text-gray-300">
-                                        {site.address}
-                                    </span>
-                                </li>
-                            )}
-                            {site?.email && (
-                                <li className="flex items-start gap-3">
-                                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                                    <a
-                                        href={`mailto:${site.email}`}
-                                        className="min-w-0 break-all text-gray-300 transition-colors hover:text-primary"
-                                    >
-                                        {site.email}
-                                    </a>
-                                </li>
-                            )}
-                            {site?.phone && (
-                                <li className="flex items-start gap-3">
-                                    <Phone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                                    <a
-                                        href={`tel:${site.phone.replace(/\s/g, '')}`}
-                                        className="min-w-0 text-gray-300 transition-colors hover:text-primary"
-                                    >
-                                        {site.phone}
-                                    </a>
-                                </li>
-                            )}
-                        </ul>
                     </div>
 
                     {/* Featured categories */}
@@ -254,7 +200,7 @@ export function Footer() {
                 <div className="mx-auto flex max-w-screen-2xl flex-col items-center gap-5 px-4 py-6 sm:flex-row sm:justify-between sm:gap-6 sm:px-6 xl:px-10">
                     <div className="order-2 flex flex-col items-center gap-2 text-xs tracking-wide text-gray-500 sm:order-1 sm:flex-row sm:gap-4">
                         <p className="text-center sm:text-left">
-                            {site?.copyright}
+                            © {new Date().getFullYear()} {storeName}
                         </p>
                     </div>
 
@@ -266,11 +212,7 @@ export function Footer() {
                             {SOCIAL_LINKS.map((link) => (
                                 <li key={link.label}>
                                     <a
-                                        href={
-                                            link.label === 'WhatsApp'
-                                                ? `https://wa.me/${whatsappNumber}`
-                                                : `https://${link.href}`
-                                        }
+                                        href={`https://${link.href}`}
                                         aria-label={link.label}
                                         rel="noreferrer"
                                         target="_blank"

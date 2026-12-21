@@ -3,6 +3,7 @@
 namespace App\Modules\Order\Services;
 
 use App\Models\User;
+use App\Modules\CMS\Models\Configuration;
 use App\Modules\Order\DTOs\OrderDTO;
 use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Enums\OrderType;
@@ -28,7 +29,7 @@ class OrderService
 
     /**
      * Send a batch of items to the kitchen for a table: adds a round to the table's running
-     * order (opening one if needed), prices the items from the menu and flags the order for printing.
+     * order (opening one if needed), prices the items from the menu and flags the order for printing when kitchen tickets print automatically.
      *
      * @param  list<array{product_id: int, quantity: int}>  $lines
      */
@@ -61,7 +62,7 @@ class OrderService
 
             $order->update([
                 'total_amount' => $order->items()->get()->sum(fn ($item) => $item->subtotal()),
-                'print_request' => true,
+                'print_request' => $order->print_request || $this->printsKitchenTicketsAutomatically(),
             ]);
 
             return $round;
@@ -260,5 +261,13 @@ class OrderService
         $used = array_keys(array_filter($amounts, fn (int $amount): bool => $amount > 0));
 
         return count($used) > 1 ? PaymentMethod::Mixed->value : ($used[0] ?? PaymentMethod::Cash->value);
+    }
+
+    /**
+     * The "Print kitchen tickets automatically" setting; on when there are no settings yet.
+     */
+    private function printsKitchenTicketsAutomatically(): bool
+    {
+        return (bool) (Configuration::query()->value('auto_print_kitchen') ?? true);
     }
 }

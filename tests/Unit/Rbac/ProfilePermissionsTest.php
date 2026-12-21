@@ -3,7 +3,8 @@
 use App\Modules\User\Enums\UserPermission;
 
 dataset('rbac role maps', [
-    'core' => fn () => require __DIR__.'/../../../config/rbac/core.php',
+    'admin' => fn () => require __DIR__.'/../../../config/rbac/admin.php',
+    'staff' => fn () => require __DIR__.'/../../../config/rbac/staff.php',
 ]);
 
 test('every role is granted the profile edit and security permissions', function (array $roleMap) {

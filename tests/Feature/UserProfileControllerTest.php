@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Auth\Enums\RolesEnum;
+use App\Modules\Auth\Services\RoleService;
 use App\Modules\User\Enums\UserPermission;
 use App\Modules\User\Enums\UserStatus;
 use App\Modules\User\Enums\UserType;
@@ -19,13 +21,20 @@ beforeEach(function () {
     collect(UserPermission::values())->each(fn ($name) => Permission::firstOrCreate(['name' => $name]));
 });
 
+/**
+ * An admin with every user permission who is also a Manager, so may give users the Manager and Staff roles.
+ */
 function createUserWithUserPermissions(): User
 {
-    $user = User::factory()->core()->create();
+    foreach (RolesEnum::cases() as $roleCase) {
+        Role::firstOrCreate(['name' => $roleCase->value, 'type' => $roleCase->type()->value]);
+    }
 
-    $role = Role::firstOrCreate(['name' => 'User Manager Test Role']);
+    $user = User::factory()->admin()->create();
+
+    $role = Role::firstOrCreate(['name' => 'User Manager Test Role', 'type' => UserType::Admin->value]);
     $role->givePermissionTo(UserPermission::values());
-    $user->assignRole($role);
+    $user->assignRole($role, RolesEnum::Manager->value);
 
     return $user;
 }
@@ -45,7 +54,7 @@ test('storing a user profile creates the user and profile', function () {
     $this->actingAs($user);
 
     $response = $this->post(route('users.store'), [
-        'user_type' => UserType::Core->value,
+        'user_type' => UserType::Admin->value,
         'name' => 'New Staffer',
         'email' => 'new.staffer@example.com',
         'password' => 'Password123!',
@@ -68,7 +77,7 @@ test('storing a user profile saves the new user as active', function () {
     $this->actingAs(createUserWithUserPermissions());
 
     $this->post(route('users.store'), [
-        'user_type' => UserType::Core->value,
+        'user_type' => UserType::Admin->value,
         'name' => 'Active Staffer',
         'email' => 'active.staffer@example.com',
         'password' => 'Password123!',
@@ -83,7 +92,7 @@ test('storing a user profile marks the new user email as verified', function () 
     $this->actingAs(createUserWithUserPermissions());
 
     $this->post(route('users.store'), [
-        'user_type' => UserType::Core->value,
+        'user_type' => UserType::Admin->value,
         'name' => 'Verified Staffer',
         'email' => 'verified.staffer@example.com',
         'password' => 'Password123!',
@@ -100,7 +109,7 @@ test('storing a user profile uploads and persists a photo', function () {
     $this->actingAs($user);
 
     $response = $this->post(route('users.store'), [
-        'user_type' => UserType::Core->value,
+        'user_type' => UserType::Admin->value,
         'name' => 'Photo Staffer',
         'email' => 'photo.staffer@example.com',
         'password' => 'Password123!',
@@ -123,14 +132,14 @@ test('updating a user profile without a new photo keeps the existing one', funct
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
-    $profile = UserProfile::factory()->core()->create([
+    $target = User::factory()->create(['type' => UserType::Admin]);
+    $profile = UserProfile::factory()->create([
         'user_id' => $target->id,
         'photo' => 'uploads/user_profiles/existing.jpg',
     ]);
 
     $response = $this->put(route('users.update', $profile), [
-        'user_type' => UserType::Core->value,
+        'user_type' => UserType::Admin->value,
         'name' => 'Updated Name',
         'email' => $target->email,
     ]);
@@ -149,14 +158,14 @@ test('updating a user profile with a new photo replaces and deletes the old file
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
-    $profile = UserProfile::factory()->core()->create([
+    $target = User::factory()->create(['type' => UserType::Admin]);
+    $profile = UserProfile::factory()->create([
         'user_id' => $target->id,
         'photo' => $oldPath,
     ]);
 
     $response = $this->put(route('users.update', $profile), [
-        'user_type' => UserType::Core->value,
+        'user_type' => UserType::Admin->value,
         'name' => $target->name,
         'email' => $target->email,
         'photo' => UploadedFile::fake()->image('new.jpg'),
@@ -174,11 +183,11 @@ test('updating a user profile changes its fields', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
-    $profile = UserProfile::factory()->core()->create(['user_id' => $target->id]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
+    $profile = UserProfile::factory()->create(['user_id' => $target->id]);
 
     $response = $this->put(route('users.update', $profile), [
-        'user_type' => UserType::Core->value,
+        'user_type' => UserType::Admin->value,
         'name' => 'Updated Name',
         'email' => $target->email,
         'designation' => 'Senior Manager',
@@ -200,8 +209,8 @@ test('updating a user profile changes its fields', function () {
 test('saving the admin user form keeps the profile details it does not show', function () {
     $this->actingAs(createUserWithUserPermissions());
 
-    $target = User::factory()->create(['type' => UserType::Core, 'phone' => '090-1234-5678']);
-    $profile = UserProfile::factory()->core()->create([
+    $target = User::factory()->create(['type' => UserType::Admin, 'phone' => '090-1234-5678']);
+    $profile = UserProfile::factory()->create([
         'user_id' => $target->id,
         'status' => UserStatus::Suspended,
         'designation' => 'Head chef',
@@ -214,7 +223,7 @@ test('saving the admin user form keeps the profile details it does not show', fu
     $this->put(route('users.update', $profile), [
         'name' => 'Renamed',
         'email' => 'renamed@example.com',
-        'user_type' => UserType::Core->value,
+        'user_type' => UserType::Admin->value,
     ])->assertSessionHasNoErrors()->assertRedirect(route('users.index'));
 
     expect($target->refresh())
@@ -234,13 +243,13 @@ test('saving the admin user form keeps the profile details it does not show', fu
 test('the admin user form sets a new password only when one is given', function () {
     $this->actingAs(createUserWithUserPermissions());
 
-    $target = User::factory()->create(['type' => UserType::Core]);
-    $profile = UserProfile::factory()->core()->create(['user_id' => $target->id]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
+    $profile = UserProfile::factory()->create(['user_id' => $target->id]);
 
     $this->put(route('users.update', $profile), [
         'name' => $target->name,
         'email' => $target->email,
-        'user_type' => UserType::Core->value,
+        'user_type' => UserType::Admin->value,
         'password' => 'NewSecret#2026',
         'password_confirmation' => 'NewSecret#2026',
     ])->assertSessionHasNoErrors();
@@ -252,8 +261,8 @@ test('index, show, and edit pages render without error', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
-    $profile = UserProfile::factory()->core()->create(['user_id' => $target->id]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
+    $profile = UserProfile::factory()->create(['user_id' => $target->id]);
 
     $this->get(route('users.index'))->assertOk();
     $this->get(route('users.show', $profile))->assertOk();
@@ -265,8 +274,8 @@ test('destroying a user removes it and redirects to the index route', function (
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
-    UserProfile::factory()->core()->create(['user_id' => $target->id]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
+    UserProfile::factory()->create(['user_id' => $target->id]);
 
     $response = $this->delete(route('users.destroy', $target));
 
@@ -285,7 +294,7 @@ test('activating a user sets their profile status to active', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
     $target->profile->update(['status' => UserStatus::Inactive]);
 
     $response = $this->post(route('users.activate', $target));
@@ -298,7 +307,7 @@ test('deactivating a user sets their profile status to inactive', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
     $target->profile->update(['status' => UserStatus::Active]);
 
     $response = $this->post(route('users.deactivate', $target), ['remarks' => 'No longer needs access']);
@@ -315,7 +324,7 @@ test('deactivating a user without remarks fails validation', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
     $target->profile->update(['status' => UserStatus::Active]);
 
     $response = $this->post(route('users.deactivate', $target));
@@ -328,7 +337,7 @@ test('suspending a user sets their profile status to suspended', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
     $target->profile->update(['status' => UserStatus::Active]);
 
     $response = $this->post(route('users.suspend', $target), ['remarks' => 'Policy violation']);
@@ -347,7 +356,7 @@ test('suspending a user no longer sends a suspension email', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
     $target->profile->update(['status' => UserStatus::Active]);
 
     $this->post(route('users.suspend', $target), ['remarks' => 'Policy violation'])
@@ -363,7 +372,7 @@ test('suspending a user without remarks fails validation', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->create(['type' => UserType::Core]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
     $target->profile->update(['status' => UserStatus::Active]);
 
     $response = $this->post(route('users.suspend', $target));
@@ -375,7 +384,7 @@ test('suspending a user without remarks fails validation', function () {
 test('users without permission cannot change another user status', function () {
     $this->actingAs(User::factory()->create());
 
-    $target = User::factory()->create(['type' => UserType::Core]);
+    $target = User::factory()->create(['type' => UserType::Admin]);
 
     $this->post(route('users.activate', $target))->assertForbidden();
     $this->post(route('users.deactivate', $target))->assertForbidden();
@@ -383,10 +392,10 @@ test('users without permission cannot change another user status', function () {
 });
 
 test('activating, deactivating and suspending a user from the user details page updates their status', function () {
-    $actor = User::factory()->core()->create();
+    $actor = User::factory()->admin()->create();
     $actor->givePermissionTo([UserPermission::UserActivate->value, UserPermission::UserDeactivate->value, UserPermission::UserSuspend->value]);
     $this->actingAs($actor);
-    $target = User::factory()->customer()->create();
+    $target = User::factory()->staff()->create();
     $target->profile->update(['status' => UserStatus::Pending]);
 
     $this->post(route('users.activate', $target))->assertRedirect();
@@ -404,18 +413,18 @@ test('activating, deactivating and suspending a user from the user details page 
 });
 
 test('deactivating or suspending a user requires remarks', function () {
-    $actor = User::factory()->core()->create();
+    $actor = User::factory()->admin()->create();
     $actor->givePermissionTo([UserPermission::UserDeactivate->value, UserPermission::UserSuspend->value]);
     $this->actingAs($actor);
-    $target = User::factory()->customer()->create();
+    $target = User::factory()->staff()->create();
 
     $this->post(route('users.deactivate', $target))->assertSessionHasErrors('remarks');
     $this->post(route('users.suspend', $target))->assertSessionHasErrors('remarks');
 });
 
 test('users without the matching permission cannot activate, deactivate or suspend a user', function () {
-    $this->actingAs(User::factory()->core()->create());
-    $target = User::factory()->customer()->create();
+    $this->actingAs(User::factory()->admin()->create());
+    $target = User::factory()->staff()->create();
 
     $this->post(route('users.activate', $target))->assertForbidden();
     $this->post(route('users.deactivate', $target), ['remarks' => 'x'])->assertForbidden();
@@ -426,7 +435,7 @@ test('user pages no longer send company or vendor data', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->customer()->create();
+    $target = User::factory()->staff()->create();
 
     $this->get(route('users.create'))
         ->assertOk()
@@ -437,47 +446,47 @@ test('user pages no longer send company or vendor data', function () {
         ->assertInertia(fn ($page) => $page
             ->missing('companies')
             ->missing('vendors')
-            ->where('user.user_type', UserType::Customer->value)
+            ->where('user.user_type', UserType::Staff->value)
             ->missing('user.company_name')
             ->missing('user.vendor_name')
             ->missing('user.profile_type')
         );
 
     $this->get(route('users.show', $target->profile))->assertOk();
-    $this->get(route('users.index', ['type' => UserType::Customer->value]))->assertOk();
+    $this->get(route('users.index', ['type' => UserType::Staff->value]))->assertOk();
 });
 
-test('storing and updating a customer user only writes the user and profile', function () {
+test('storing and updating a staff user only writes the user and profile', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
     $this->post(route('users.store'), [
-        'user_type' => UserType::Customer->value,
-        'name' => 'Shop Customer',
-        'email' => 'shop.customer@example.com',
+        'user_type' => UserType::Staff->value,
+        'name' => 'Floor Staff',
+        'email' => 'floor.staff@example.com',
         'password' => 'Password123!',
         'password_confirmation' => 'Password123!',
     ])->assertRedirect(route('users.index'));
 
-    $profile = User::where('email', 'shop.customer@example.com')->sole()->profile;
+    $profile = User::where('email', 'floor.staff@example.com')->sole()->profile;
 
     $this->put(route('users.update', $profile), [
-        'user_type' => UserType::Customer->value,
-        'name' => 'Shop Customer Renamed',
-        'email' => 'shop.customer@example.com',
+        'user_type' => UserType::Staff->value,
+        'name' => 'Floor Staff Renamed',
+        'email' => 'floor.staff@example.com',
     ])->assertRedirect(route('users.index'));
 
-    expect($profile->user->fresh()->name)->toBe('Shop Customer Renamed');
+    expect($profile->user->fresh()->name)->toBe('Floor Staff Renamed');
 });
 
 test('updating a user from the admin ignores company, vendor and customer ids, which profiles no longer have', function () {
     $actor = createUserWithUserPermissions();
     $this->actingAs($actor);
 
-    $target = User::factory()->company()->create();
+    $target = User::factory()->staff()->create();
 
     $this->put(route('users.update', $target->profile), [
-        'user_type' => UserType::Company->value,
+        'user_type' => UserType::Staff->value,
         'name' => 'Company Staff',
         'email' => $target->email,
         'company_id' => 7,
@@ -494,15 +503,144 @@ test('updating a user from the admin ignores company, vendor and customer ids, w
 test('the users index is a plain list that ignores a user type filter', function () {
     $this->actingAs(createUserWithUserPermissions());
 
-    $customer = User::factory()->create(['type' => UserType::Customer, 'name' => 'Customer User']);
-    $core = User::factory()->create(['type' => UserType::Core, 'name' => 'Core User']);
+    $staff = User::factory()->create(['type' => UserType::Staff, 'name' => 'Staff User']);
+    $admin = User::factory()->create(['type' => UserType::Admin, 'name' => 'Admin User']);
 
-    $this->get(route('users.index', ['type' => UserType::Customer->value]))
+    $this->get(route('users.index', ['type' => UserType::Staff->value]))
         ->assertOk()
-        ->assertInertia(function ($page) use ($customer, $core) {
+        ->assertInertia(function ($page) use ($staff, $admin) {
             $props = $page->toArray()['props'];
 
-            expect(collect($props['users']['data'])->pluck('name'))->toContain($customer->name, $core->name)
+            expect(collect($props['users']['data'])->pluck('name'))->toContain($staff->name, $admin->name)
                 ->and($props['filters'])->not->toHaveKey('type');
         });
+});
+
+test('adding an admin user gives them the Manager role, and making them staff gives them the Staff role', function () {
+    $this->actingAs(createUserWithUserPermissions());
+
+    $this->post(route('users.store'), [
+        'user_type' => UserType::Admin->value,
+        'name' => 'Rina',
+        'email' => 'rina@example.com',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+    ])->assertSessionHasNoErrors();
+
+    $rina = User::where('email', 'rina@example.com')->sole();
+    expect($rina->type)->toBe(UserType::Admin)
+        ->and($rina->getRoleNames()->all())->toBe([RolesEnum::Manager->value]);
+
+    $this->put(route('users.update', $rina->profile), [
+        'user_type' => UserType::Staff->value,
+        'name' => 'Rina',
+        'email' => 'rina@example.com',
+    ])->assertSessionHasNoErrors();
+
+    $rina->refresh();
+    expect($rina->type)->toBe(UserType::Staff)
+        ->and($rina->getRoleNames()->all())->toBe([RolesEnum::Staff->value]);
+});
+
+test('adding a staff user gives them the Staff role', function () {
+    $this->actingAs(createUserWithUserPermissions());
+
+    $this->post(route('users.store'), [
+        'user_type' => UserType::Staff->value,
+        'name' => 'Ken',
+        'email' => 'ken@example.com',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+    ])->assertSessionHasNoErrors();
+
+    $ken = User::where('email', 'ken@example.com')->sole();
+    expect($ken->type)->toBe(UserType::Staff)
+        ->and($ken->getRoleNames()->all())->toBe([RolesEnum::Staff->value]);
+});
+
+test('Super Admin and Developer users stay admins with their own roles', function () {
+    $this->actingAs(createUserWithUserPermissions());
+    $developer = User::factory()->admin()->create(['email' => 'dev@example.com']);
+    $developer->assignRole(RolesEnum::Developer->value);
+
+    $this->put(route('users.update', $developer->profile), [
+        'user_type' => UserType::Staff->value,
+        'name' => $developer->name,
+        'email' => 'dev@example.com',
+    ])->assertSessionHasNoErrors();
+
+    $developer->refresh();
+    expect($developer->type)->toBe(UserType::Admin)
+        ->and($developer->getRoleNames()->all())->toBe([RolesEnum::Developer->value]);
+});
+
+test('an admin keeps the admin roles they already have when their type does not change', function () {
+    $this->actingAs(createUserWithUserPermissions());
+    $chef = User::factory()->admin()->create(['email' => 'chef@example.com']);
+    $chef->assignRole(Role::firstOrCreate(['name' => 'Head Chef', 'type' => UserType::Admin->value]));
+
+    $this->put(route('users.update', $chef->profile), [
+        'user_type' => UserType::Admin->value,
+        'name' => 'Head Chef Renamed',
+        'email' => 'chef@example.com',
+    ])->assertSessionHasNoErrors();
+
+    expect($chef->refresh()->getRoleNames()->all())->toBe(['Head Chef']);
+});
+
+test('only someone who may hand out roles can change a user\'s type', function () {
+    $actor = createUserWithUserPermissions();
+    $actor->removeRole(RolesEnum::Manager->value);
+    $this->actingAs($actor);
+
+    $staff = User::factory()->staff()->create(['email' => 'staff@example.com']);
+    $staff->assignRole(RolesEnum::Staff->value);
+
+    $this->put(route('users.update', $staff->profile), [
+        'user_type' => UserType::Admin->value,
+        'name' => $staff->name,
+        'email' => 'staff@example.com',
+    ])->assertSessionHasErrors('user_type');
+
+    expect($staff->refresh()->type)->toBe(UserType::Staff)
+        ->and($staff->getRoleNames()->all())->toBe([RolesEnum::Staff->value]);
+
+    $this->put(route('users.update', $staff->profile), [
+        'user_type' => UserType::Staff->value,
+        'name' => 'Renamed',
+        'email' => 'staff@example.com',
+    ])->assertSessionHasNoErrors();
+
+    expect($staff->refresh()->name)->toBe('Renamed');
+});
+
+test('a manager cannot make anyone a Super Admin or Developer', function () {
+    $manager = createUserWithUserPermissions();
+
+    expect(app(RoleService::class)->assignableRoles($manager)->pluck('name')->all())
+        ->not->toContain(RolesEnum::SuperAdmin->value, RolesEnum::Developer->value)
+        ->toContain(RolesEnum::Manager->value, RolesEnum::Staff->value);
+});
+
+test('the user type must be admin or staff', function () {
+    $this->actingAs(createUserWithUserPermissions());
+
+    $this->post(route('users.store'), [
+        'user_type' => 'customer',
+        'name' => 'Ken',
+        'email' => 'ken@example.com',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+    ])->assertSessionHasErrors('user_type');
+});
+
+test('a user cannot deactivate themselves', function () {
+    $manager = createUserWithUserPermissions();
+    $manager->profile->update(['status' => UserStatus::Active]);
+
+    $this->actingAs($manager)
+        ->post(route('users.deactivate', $manager), ['remarks' => 'Oops'])
+        ->assertForbidden();
+
+    expect($manager->profile->refresh()->status)->toBe(UserStatus::Active);
 });

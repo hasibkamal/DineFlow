@@ -1,8 +1,11 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Auth\Enums\RolesEnum;
+use App\Modules\User\Enums\UserType;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
+use Spatie\Permission\Models\Role;
 
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
@@ -10,40 +13,39 @@ test('login screen can be rendered', function () {
     $response->assertOk();
 });
 
-test('already authenticated core users hitting login are redirected to their dashboard', function () {
-    $user = User::factory()->core()->create();
+test('already authenticated admin users hitting login are redirected to their dashboard', function () {
+    $user = User::factory()->admin()->create();
 
     $response = $this->actingAs($user)->get(route('login'));
 
     $response->assertRedirect(route('admin.dashboard.core'));
 });
 
-test('already authenticated company users hitting login are redirected to their profile', function () {
-    $user = User::factory()->company()->create();
+test('already authenticated staff users hitting login are redirected to the staff screen', function () {
+    $user = User::factory()->staff()->create();
 
     $response = $this->actingAs($user)->get(route('login'));
 
-    $response->assertRedirect(route('profile'));
+    $response->assertRedirect(route('cms.tables.index'));
 });
 
-test('already authenticated vendor users hitting login are redirected to their profile', function () {
-    $user = User::factory()->vendor()->create();
+test('already authenticated managers hitting login are redirected to the admin dashboard', function () {
+    $user = User::factory()->admin()->create();
+    $user->assignRole(Role::firstOrCreate(['name' => RolesEnum::Manager->value, 'type' => UserType::Admin->value]));
 
     $response = $this->actingAs($user)->get(route('login'));
 
-    $response->assertRedirect(route('profile'));
+    $response->assertRedirect(route('admin.dashboard.core'));
 });
 
-test('already authenticated customer users hitting login are redirected to their profile', function () {
-    $user = User::factory()->customer()->create();
+test('a staff user who is signed in cannot open the admin dashboard', function () {
+    $user = User::factory()->staff()->create();
 
-    $response = $this->actingAs($user)->get(route('login'));
-
-    $response->assertRedirect(route('profile'));
+    $this->actingAs($user)->get(route('admin.dashboard.core'))->assertForbidden();
 });
 
 test('users can authenticate using the login screen', function () {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
 
     $response = $this->post(route('login.store'), [
         'email' => $user->email,
@@ -54,8 +56,8 @@ test('users can authenticate using the login screen', function () {
     $response->assertRedirect(route('admin.dashboard.core'));
 });
 
-test('customer users are redirected to their profile after login', function () {
-    $user = User::factory()->customer()->create();
+test('staff users are sent to the staff screen after login', function () {
+    $user = User::factory()->staff()->create();
 
     $response = $this->post(route('login.store'), [
         'email' => $user->email,
@@ -63,7 +65,7 @@ test('customer users are redirected to their profile after login', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('profile'));
+    $response->assertRedirect(route('cms.tables.index'));
 });
 
 test('users with two factor enabled are redirected to two factor challenge', function () {

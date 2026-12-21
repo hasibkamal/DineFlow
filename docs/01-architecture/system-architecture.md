@@ -8,8 +8,8 @@ The app has two surfaces:
 
 | Surface | Paths | Who | Layout |
 |---------|-------|-----|--------|
-| Staff ordering screen | `/tables`, `/orders`, `/settings` | Core users (any role) taking orders | Full screen, no layout (`StaffShell`) |
-| Admin panel | `/admin/...` | Core users with admin permissions | `AdminLayout` |
+| Staff ordering screen | `/tables`, `/orders`, `/settings` | Admin and staff users taking orders | Full screen, no layout (`StaffShell`) |
+| Admin panel | `/admin/...` | Admin users | `AdminLayout` |
 
 Seven backend modules: Auth, CMS, Dashboard, Notification, Order, Product and User.
 
@@ -17,10 +17,8 @@ Users are typed by `App\Modules\User\Enums\UserType`:
 
 | Type | Who | Main surface |
 |------|-----|--------------|
-| `core` | Restaurant staff and managers (Super Admin, Developer, Admin) | Staff screen and admin panel |
-| `customer` | Self-registered accounts (no role) | Their `/profile` page |
-
-`company` and `vendor` remain enum cases but nothing creates those accounts.
+| `admin` | Super Admin, Developer and Manager roles | Admin panel (and the staff screen) |
+| `staff` | Staff role; self-registered accounts start here, pending | Staff ordering screen |
 
 ## Stack
 
@@ -124,7 +122,7 @@ Each module registers itself in `Providers/{Module}ServiceProvider.php`: `loadMi
 
 Route groups:
 - Admin routes use `web, auth, verified, check`. CMS admin routes omit `verified`.
-- Staff screen routes use `web, auth, check`. Their controllers authorize with `OrderPolicy::create`, which allows any core user.
+- Staff screen routes use `web, auth, check`. Their controllers authorize with `OrderPolicy::create`, which allows admin and staff users.
 - `/` redirects to `/tables`.
 
 ## Shared Inertia props
@@ -218,7 +216,7 @@ Products and categories without a photo show a dish drawing. The `art` column st
 User → Fortify login → session → `check` middleware → Inertia pages
 ```
 
-`Auth\Http\Responses\LoginResponse` decides where to go after login: core users go to `/admin/dashboard/core`, everyone else to `/profile`.
+`Auth\Http\Responses\LoginResponse` decides where to go after login: admin users go to `/admin/dashboard/core` and staff to the staff screen (`/tables`).
 
 ### API
 

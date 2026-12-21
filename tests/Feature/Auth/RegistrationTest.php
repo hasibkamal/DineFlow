@@ -39,7 +39,7 @@ test('new users can register', function () {
     $response->assertRedirect('/profile');
 
     $user = User::where('email', 'test@example.com')->first();
-    expect($user->type->value)->toBe('customer');
+    expect($user->type->value)->toBe('staff');
     expect($user->profile->status)->toBe(UserStatus::Pending);
     expect($user->roles)->toBeEmpty();
 });
@@ -69,7 +69,7 @@ test('the registration screen no longer offers company or vendor pickers', funct
             ->missing('vendors'));
 });
 
-test('registration rejects the removed company and vendor account types', function (string $type) {
+test('registration rejects every account type but staff', function (string $type) {
     $response = $this->from(route('register'))->post(route('register.store'), [
         'name' => 'Business User',
         'email' => "{$type}-user@example.com",
@@ -82,7 +82,7 @@ test('registration rejects the removed company and vendor account types', functi
     $response->assertRedirect(route('register'));
     $response->assertSessionHasErrors('type');
     $this->assertGuest();
-})->with(['company', 'vendor']);
+})->with(['admin', 'customer', 'company', 'vendor']);
 
 test('registration ignores submitted company_id and vendor_id', function () {
     $this->post(route('register.store'), [

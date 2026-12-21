@@ -50,7 +50,8 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureGuestRedirect(): void
     {
         RedirectIfAuthenticated::redirectUsing(fn (Request $request) => match ($request->user()?->type) {
-            UserType::Core => route('admin.dashboard.core'),
+            UserType::Admin => route('admin.dashboard.core'),
+            UserType::Staff => route('cms.tables.index'),
             default => route('profile'),
         });
     }

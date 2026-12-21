@@ -22,7 +22,6 @@ class ConfigurationService
         Configuration $configuration,
         ConfigurationDTO $dto,
         ?UploadedFile $logo = null,
-        ?UploadedFile $favicon = null,
     ): Configuration {
         $data = $dto->toArray();
 
@@ -30,12 +29,6 @@ class ConfigurationService
             $data['logo'] = replaceFile($logo, $configuration->getRawOriginal('logo'), 'configurations', 'site logo');
         } else {
             unset($data['logo']);
-        }
-
-        if ($favicon) {
-            $data['favicon'] = replaceFile($favicon, $configuration->getRawOriginal('favicon'), 'configurations', 'site favicon');
-        } else {
-            unset($data['favicon']);
         }
 
         $this->repository->update($configuration, $data);

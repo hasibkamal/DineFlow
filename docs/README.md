@@ -49,7 +49,7 @@ For setup and everyday commands, see the [project README](../README.md).
 | Group | Items |
 |-------|-------|
 | — | Dashboard |
-| Orders | Pending orders, Cancel requests, Completed orders, Cancelled orders, All orders |
+| Orders | Pending orders, Cancel requests, Completed orders, Cancelled orders, Transactions |
 | Menu | Products, Categories |
 | Restaurant | Tables, Users, Settings |
 | System | Roles, Permissions, User roles |

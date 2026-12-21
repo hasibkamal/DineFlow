@@ -13,15 +13,15 @@ beforeEach(function () {
 });
 
 test('user without user permission cannot view any or a specific user profile', function () {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $userProfile = UserProfile::factory()->create();
 
     expect($user->can('viewAny', UserProfile::class))->toBeFalse();
     expect($user->can('view', $userProfile))->toBeFalse();
 });
 
-test('core user with user view permission can view any user profile', function () {
-    $user = User::factory()->core()->create();
+test('admin user with user view permission can view any user profile', function () {
+    $user = User::factory()->admin()->create();
     $user->givePermissionTo('user.view');
     $userProfile = UserProfile::factory()->create();
 
@@ -29,32 +29,32 @@ test('core user with user view permission can view any user profile', function (
     expect($user->can('view', $userProfile))->toBeTrue();
 });
 
-test('customer user cannot view any user profiles', function () {
-    $customer = User::factory()->customer()->create();
-    $customer->givePermissionTo('user.view');
+test('staff user cannot view any user profiles', function () {
+    $staff = User::factory()->staff()->create();
+    $staff->givePermissionTo('user.view');
 
     $userProfile = UserProfile::factory()->create();
 
-    expect($customer->can('viewAny', UserProfile::class))->toBeFalse();
-    expect($customer->can('view', $userProfile))->toBeFalse();
+    expect($staff->can('viewAny', UserProfile::class))->toBeFalse();
+    expect($staff->can('view', $userProfile))->toBeFalse();
 });
 
-test('core user with permission can create user profiles', function () {
-    $user = User::factory()->core()->create();
+test('admin user with permission can create user profiles', function () {
+    $user = User::factory()->admin()->create();
     $user->givePermissionTo('user.create');
 
     expect($user->can('create', UserProfile::class))->toBeTrue();
 });
 
-test('customer cannot create user profiles', function () {
-    $customer = User::factory()->customer()->create();
-    $customer->givePermissionTo('user.create');
+test('staff cannot create user profiles', function () {
+    $staff = User::factory()->staff()->create();
+    $staff->givePermissionTo('user.create');
 
-    expect($customer->can('create', UserProfile::class))->toBeFalse();
+    expect($staff->can('create', UserProfile::class))->toBeFalse();
 });
 
-test('core user can update, delete, activate, deactivate, suspend any user profile', function () {
-    $user = User::factory()->core()->create();
+test('admin user can update, delete, activate, deactivate, suspend any user profile', function () {
+    $user = User::factory()->admin()->create();
     $user->givePermissionTo(['user.edit', 'user.delete']);
 
     $userProfile = UserProfile::factory()->create();
@@ -66,21 +66,21 @@ test('core user can update, delete, activate, deactivate, suspend any user profi
     expect($user->can('suspend', $userProfile))->toBeTrue();
 });
 
-test('customer cannot update, delete, activate, deactivate, suspend any user profiles', function () {
-    $customer = User::factory()->customer()->create();
-    $customer->givePermissionTo(['user.edit', 'user.delete']);
+test('staff cannot update, delete, activate, deactivate, suspend any user profiles', function () {
+    $staff = User::factory()->staff()->create();
+    $staff->givePermissionTo(['user.edit', 'user.delete']);
 
     $userProfile = UserProfile::factory()->create();
 
-    expect($customer->can('update', $userProfile))->toBeFalse();
-    expect($customer->can('delete', $userProfile))->toBeFalse();
-    expect($customer->can('activate', $userProfile))->toBeFalse();
-    expect($customer->can('deactivate', $userProfile))->toBeFalse();
-    expect($customer->can('suspend', $userProfile))->toBeFalse();
+    expect($staff->can('update', $userProfile))->toBeFalse();
+    expect($staff->can('delete', $userProfile))->toBeFalse();
+    expect($staff->can('activate', $userProfile))->toBeFalse();
+    expect($staff->can('deactivate', $userProfile))->toBeFalse();
+    expect($staff->can('suspend', $userProfile))->toBeFalse();
 });
 
-test('core user can restore and force delete any user profile', function () {
-    $user = User::factory()->core()->create();
+test('admin user can restore and force delete any user profile', function () {
+    $user = User::factory()->admin()->create();
     $user->givePermissionTo('user.delete');
 
     $userProfile = UserProfile::factory()->create();
@@ -89,16 +89,16 @@ test('core user can restore and force delete any user profile', function () {
     expect($user->can('forceDelete', $userProfile))->toBeTrue();
 });
 
-test('core user can bulk delete user profiles', function () {
-    $user = User::factory()->core()->create();
+test('admin user can bulk delete user profiles', function () {
+    $user = User::factory()->admin()->create();
     $user->givePermissionTo('user.delete');
 
     expect($user->can('deleteAny', UserProfile::class))->toBeTrue();
 });
 
-test('customer cannot bulk delete user profiles', function () {
-    $customer = User::factory()->customer()->create();
-    $customer->givePermissionTo('user.delete');
+test('staff cannot bulk delete user profiles', function () {
+    $staff = User::factory()->staff()->create();
+    $staff->givePermissionTo('user.delete');
 
-    expect($customer->can('deleteAny', UserProfile::class))->toBeFalse();
+    expect($staff->can('deleteAny', UserProfile::class))->toBeFalse();
 });

@@ -18,8 +18,8 @@ test('profile page is displayed', function () {
 
 test('profile page lists the user\'s assigned roles with their type', function () {
     $this->seed(RolesAndPermissionsSeeder::class);
-    $user = User::factory()->core()->create();
-    $user->assignRole(RolesEnum::SalesManager->value);
+    $user = User::factory()->staff()->create();
+    $user->assignRole(RolesEnum::Staff->value);
 
     $response = $this
         ->actingAs($user)
@@ -30,8 +30,8 @@ test('profile page lists the user\'s assigned roles with their type', function (
         $roles = collect($page->toArray()['props']['roles']);
 
         expect($roles)->toHaveCount(1);
-        expect($roles->first()['name'])->toBe(RolesEnum::SalesManager->value);
-        expect($roles->first()['type'])->toBe('core');
+        expect($roles->first()['name'])->toBe(RolesEnum::Staff->value);
+        expect($roles->first()['type'])->toBe('staff');
     });
 });
 

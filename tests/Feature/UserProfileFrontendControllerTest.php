@@ -7,7 +7,7 @@ beforeEach(function () {
 });
 
 test('the profile page renders without a page-specific profile prop', function () {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['dob' => '1990-05-15', 'address' => '123 Main St']);
     $this->actingAs($user);
 
@@ -26,7 +26,7 @@ test('the profile page renders without a page-specific profile prop', function (
 });
 
 test('the edit-profile page renders without a page-specific profile prop', function () {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $user->profile->update(['dob' => '1990-05-15', 'address' => '123 Main St']);
     $this->actingAs($user);
 
@@ -44,7 +44,7 @@ test('the edit-profile page renders without a page-specific profile prop', funct
 });
 
 test('updating the profile saves the name, date of birth and address', function () {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->admin()->create();
     $this->actingAs($user);
 
     $this->put('/edit-profile', [

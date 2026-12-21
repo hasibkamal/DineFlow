@@ -12,7 +12,7 @@ beforeEach(function () {
 
 function settingsStaff(): User
 {
-    $user = User::factory()->core()->create();
+    $user = User::factory()->staff()->create();
     $user->profile->update(['status' => UserStatus::Active]);
 
     return $user;
@@ -44,9 +44,9 @@ test('guests are sent to the login page', function () {
     $this->get(route('cms.settings.index'))->assertRedirect(route('login'));
 });
 
-test('customers cannot open the staff settings', function () {
-    $customer = User::factory()->customer()->create();
-    $customer->profile->update(['status' => UserStatus::Active]);
+test('admin users can open the staff settings too', function () {
+    $admin = User::factory()->admin()->create();
+    $admin->profile->update(['status' => UserStatus::Active]);
 
-    $this->actingAs($customer)->get(route('cms.settings.index'))->assertForbidden();
+    $this->actingAs($admin)->get(route('cms.settings.index'))->assertOk();
 });

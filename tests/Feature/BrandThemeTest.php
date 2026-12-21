@@ -24,7 +24,7 @@ test('the error pages use the navy primary ramp', function (string $page) {
 })->with(['403', '404', '423']);
 
 test('branded emails use the logo navy and electric teal, with no orange left', function (Closure $makeMail) {
-    $html = $makeMail(User::factory()->core()->create())->render();
+    $html = $makeMail(User::factory()->admin()->create())->render();
 
     expect($html)->toContain('#01328a')
         ->and($html)->toContain('#02bdbb')

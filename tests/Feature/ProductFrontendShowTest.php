@@ -21,14 +21,15 @@ test('product show page has no variants or currency', function () {
     });
 });
 
-test('product show page shares the configured phone number for the whatsapp button', function () {
+test('product show page shares the restaurant name and no phone number, now the whatsapp button is gone', function () {
     Cache::forget('configuration');
-    Configuration::factory()->create(['phone' => '+880 1711-000000']);
+    Configuration::factory()->create(['restaurant_name' => 'DineFlow Kitchen']);
 
     $product = Product::factory()->create(['status' => ProductStatus::Active]);
 
     $this->get(route('products.show', $product->slug))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('configuration.configuration.phone', '+880 1711-000000'));
+            ->where('configuration.configuration.restaurant_name', 'DineFlow Kitchen')
+            ->missing('configuration.configuration.phone'));
 });

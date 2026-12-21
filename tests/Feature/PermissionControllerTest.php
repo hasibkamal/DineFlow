@@ -14,7 +14,7 @@ beforeEach(function () {
 function actingAsPermissionAdmin(): User
 {
     $user = User::factory()->create();
-    $user->assignRole(RolesEnum::Admin->value);
+    $user->assignRole(RolesEnum::Manager->value);
 
     return $user;
 }

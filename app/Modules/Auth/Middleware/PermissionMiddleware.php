@@ -31,7 +31,7 @@ class PermissionMiddleware
             return redirect()->guest(route('login'));
         }
 
-        if (auth()->user()->type() === UserType::Core) {
+        if (auth()->user()->type() === UserType::Admin) {
             return $next($request);
         }
 

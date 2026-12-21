@@ -91,7 +91,7 @@ Fortify owns the `/login`, `/register`, `/forgot-password`, `/reset-password`, `
 - `Fortify::createUsersUsing()` → `RegisterController::create()` → `AuthService::register()`
 - `Fortify::resetUserPasswordsUsing()` → `PasswordController`
 - Login/register views render Inertia pages (`auth/Login`, `auth/Register`, etc.)
-- `LoginResponse` (implements Fortify's `LoginResponseContract`) redirects post-login based on `$user->type` (`UserType::Core` → `admin.dashboard.core`; everyone else → `profile`), honoring an intended URL captured from a `redirectUrl` query param
+- `LoginResponse` (implements Fortify's `LoginResponseContract`) redirects post-login based on `$user->type` (`UserType::Admin` → `admin.dashboard.core`; `UserType::Staff` → `cms.tables.index`, the staff screen), honoring an intended URL captured from a `redirectUrl` query param
 - Two-factor authentication is enabled via Fortify's built-in feature (`Features::twoFactorAuthentication()`); managed from the admin Security page (`SecurityController`)
 
 ```php
@@ -101,11 +101,11 @@ Route::middleware(['web', 'auth', 'verified', 'check'])->group(function () {
 });
 ```
 
-Public registration creates `customer` accounts only. `RegisterRequest` accepts no other `type`, the register page has no account-type, company or vendor picker, and `AuthService::register()` assigns no role: the self-service profile pages a customer uses need none. Customers cannot use the staff screen or the admin panel. New accounts start `pending`.
+Public registration creates `staff` accounts only. `RegisterRequest` accepts no other `type` (in particular, nobody can register as an admin), and `AuthService::register()` assigns no role. New accounts start `pending`, so they cannot use the staff screen until an admin activates them.
 
 ### Account Status Check
 
-`App\Http\Middleware\CheckUser` (aliased `check` in `bootstrap/app.php`) is applied to every authenticated admin, customer-facing and `/api/v1` route group. It reads `$user->profile->status` (`UserStatus`) and only lets `active` users through:
+`App\Http\Middleware\CheckUser` (aliased `check` in `bootstrap/app.php`) is applied to every authenticated admin, staff screen and `/api/v1` route group. It reads `$user->profile->status` (`UserStatus`) and only lets `active` users through:
 
 | Profile status | JSON response | Web redirect |
 |----------------|---------------|--------------|
@@ -153,6 +153,6 @@ The `User` model is shared at `app/Models/User.php`. Never create a User model i
 php artisan db:seed --class="App\Modules\Auth\Database\Seeders\RolesAndPermissionsSeeder"
 ```
 
-Creates every permission from `PermissionEnum::all()` (each module's own permission enum), the core roles from `RolesEnum`, and syncs role → permission assignments from `config/rbac/core.php`.
+Creates every permission from `PermissionEnum::all()` (each module's own permission enum), the roles from `RolesEnum` with their types, and syncs role → permission assignments from `config/rbac/admin.php` and `config/rbac/staff.php`.
 
 See [04-core/role-permission-system.md](role-permission-system.md) for the full RBAC reference.

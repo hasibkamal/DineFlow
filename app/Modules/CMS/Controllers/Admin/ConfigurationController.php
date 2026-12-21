@@ -38,7 +38,6 @@ class ConfigurationController extends Controller
             configuration: $configuration,
             dto: ConfigurationDTO::fromArray($request->validated()),
             logo: $request->hasFile('logo') ? $request->file('logo') : null,
-            favicon: $request->hasFile('favicon') ? $request->file('favicon') : null,
         );
 
         return redirect()

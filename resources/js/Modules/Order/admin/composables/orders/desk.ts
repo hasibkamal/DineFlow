@@ -3,12 +3,74 @@ import type { Order, OrderItem, OrderRound } from '../../types/orders/order';
 /** The staff screen's fixed take-out table. */
 export const TAKEOUT = 'Take Out';
 
-/** Tax rates the bill shows: dine-in and take-out, in percent (prices include tax). */
-export const TAX_DINE = 10;
-export const TAX_TAKE = 8;
+/** The restaurant settings the tickets use (Settings, stored in `configurations`). */
+export interface ReceiptSettings {
+    restaurant_name: string;
+    /** Invoice registration number: T and 13 digits. */
+    registration_number: string;
+    /** The closing line and the second closing line. */
+    receipt_footer: string;
+    receipt_credit: string;
+    /** Tax included in prices, in percent: eating in (and alcohol), and takeout. */
+    tax_dine_in: number;
+    tax_takeout: number;
+    /** Receipt paper width in mm. */
+    paper_width: 58 | 80;
+    auto_print_kitchen: boolean;
+    auto_print_receipt: boolean;
+    kitchen_prices: boolean;
+}
 
-/** Receipt paper width in mm: 80 or 58. */
-export const PAPER: 58 | 80 = 80;
+export const RECEIPT_DEFAULTS: ReceiptSettings = {
+    restaurant_name: 'DineFlow',
+    registration_number: '',
+    receipt_footer: 'Thank You',
+    receipt_credit: '',
+    tax_dine_in: 10,
+    tax_takeout: 8,
+    paper_width: 80,
+    auto_print_kitchen: true,
+    auto_print_receipt: false,
+    kitchen_prices: false,
+};
+
+type SettingsInput = Partial<Record<keyof ReceiptSettings, unknown>>;
+
+/** Ticket settings from a stored configuration, with defaults for anything missing. */
+export const receiptSettings = (
+    config?: SettingsInput | null,
+): ReceiptSettings => {
+    const text = (key: keyof ReceiptSettings) =>
+        typeof config?.[key] === 'string' ? (config[key] as string) : '';
+    const number = (key: keyof ReceiptSettings, fallback: number) => {
+        const value = Number(config?.[key]);
+
+        return config?.[key] === null ||
+            config?.[key] === undefined ||
+            config?.[key] === '' ||
+            isNaN(value)
+            ? fallback
+            : value;
+    };
+    const flag = (key: keyof ReceiptSettings, fallback: boolean) =>
+        config?.[key] === null || config?.[key] === undefined
+            ? fallback
+            : Boolean(config[key]);
+
+    return {
+        restaurant_name:
+            text('restaurant_name') || RECEIPT_DEFAULTS.restaurant_name,
+        registration_number: text('registration_number'),
+        receipt_footer: text('receipt_footer'),
+        receipt_credit: text('receipt_credit'),
+        tax_dine_in: number('tax_dine_in', RECEIPT_DEFAULTS.tax_dine_in),
+        tax_takeout: number('tax_takeout', RECEIPT_DEFAULTS.tax_takeout),
+        paper_width: number('paper_width', 80) === 58 ? 58 : 80,
+        auto_print_kitchen: flag('auto_print_kitchen', true),
+        auto_print_receipt: flag('auto_print_receipt', false),
+        kitchen_prices: flag('kitchen_prices', false),
+    };
+};
 
 export const METHODS = [
     ['cash', 'Cash'],
@@ -288,13 +350,17 @@ export const billSlip = (
     kind: 'bill' | 'receipt',
     got = 0,
     pay: Pay | null = payOf(order),
+    settings: Pick<
+        ReceiptSettings,
+        'tax_dine_in' | 'tax_takeout'
+    > = RECEIPT_DEFAULTS,
 ): Slip => {
     const rate =
         isUber(order) ||
         order.table_number === TAKEOUT ||
         order.order_type === 'takeout'
-            ? TAX_TAKE
-            : TAX_DINE;
+            ? settings.tax_takeout
+            : settings.tax_dine_in;
     const lines = merge(order.items ?? []).map((line) => ({ ...line, rate }));
     const amount =
         lines.length > 0

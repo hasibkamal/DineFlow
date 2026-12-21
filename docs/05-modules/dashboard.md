@@ -42,11 +42,11 @@ Defined in `Routes/admin.php` with `web`, `auth`, `verified`, `check`.
 
 ## Permission and policy
 
-`DashboardPermission` has one value, `dashboard.core.view`. `DashboardPolicy::viewCore` (Gate ability `viewCoreDashboard`) requires that permission and a core user.
+`DashboardPermission` has one value, `dashboard.core.view`. `DashboardPolicy::viewCore` (Gate ability `viewCoreDashboard`) requires that permission and an admin user.
 
 ## Login redirect
 
-After login, core users go to `/admin/dashboard/core`. Other users go to `/profile`.
+After login, admin users go to `/admin/dashboard/core`. Staff go to the staff screen (`/tables`).
 
 ## Frontend
 

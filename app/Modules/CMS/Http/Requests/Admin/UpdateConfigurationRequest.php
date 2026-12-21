@@ -17,24 +17,23 @@ class UpdateConfigurationRequest extends FormRequest
     {
         return [
             // General
-            'name' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'restaurant_name' => ['nullable', 'string', 'max:255'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,svg', 'max:2048'],
-            'favicon' => ['nullable', 'image', 'mimes:ico,png,svg', 'max:512'],
-            'website' => ['nullable', 'url', 'max:255'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'address' => ['nullable', 'string', 'max:500'],
-            'copyright' => ['nullable', 'string', 'max:255'],
 
-            // Social
-            'facebook' => ['nullable', 'url', 'max:255'],
-            'youtube' => ['nullable', 'url', 'max:255'],
-            'twitter' => ['nullable', 'url', 'max:255'],
-            'instagram' => ['nullable', 'url', 'max:255'],
-            'linkedin' => ['nullable', 'url', 'max:255'],
-            'pinterest' => ['nullable', 'url', 'max:255'],
-            'google_plus' => ['nullable', 'url', 'max:255'],
+            // Receipt
+            'registration_number' => ['nullable', 'string', 'regex:/^T\d{13}$/'],
+            'receipt_footer' => ['nullable', 'string', 'max:255'],
+            'receipt_credit' => ['nullable', 'string', 'max:255'],
+
+            // Tax included in prices, in percent
+            'tax_dine_in' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'tax_takeout' => ['nullable', 'integer', 'min:0', 'max:100'],
+
+            // Printing
+            'paper_width' => ['nullable', 'integer', Rule::in([58, 80])],
+            'auto_print_kitchen' => ['nullable', 'boolean'],
+            'auto_print_receipt' => ['nullable', 'boolean'],
+            'kitchen_prices' => ['nullable', 'boolean'],
 
             'status' => ['nullable', Rule::enum(ConfigurationStatus::class)],
             'is_archive' => ['nullable', 'boolean'],
@@ -45,15 +44,7 @@ class UpdateConfigurationRequest extends FormRequest
     {
         return [
             'logo.image' => 'Logo must be a valid image.',
-            'favicon.image' => 'Favicon must be a valid image.',
-            'website.url' => 'Website must be a valid URL.',
-            'email.email' => 'Must be a valid email address.',
-            'facebook.url' => 'Facebook must be a valid URL.',
-            'youtube.url' => 'YouTube must be a valid URL.',
-            'twitter.url' => 'Twitter must be a valid URL.',
-            'instagram.url' => 'Instagram must be a valid URL.',
-            'linkedin.url' => 'LinkedIn must be a valid URL.',
-            'pinterest.url' => 'Pinterest must be a valid URL.',
+            'registration_number.regex' => 'Use T followed by 13 digits.',
         ];
     }
 }

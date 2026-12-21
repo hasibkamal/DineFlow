@@ -52,40 +52,4 @@ class UserProfileFactory extends Factory
             'deleted_by' => null,
         ];
     }
-
-    /**
-     * State for customer profiles. A profile's kind comes from its user's
-     * `type`, so this adds nothing; it is kept for readable test setup.
-     */
-    public function customer(): static
-    {
-        return $this;
-    }
-
-    /**
-     * State for company profiles. A profile's kind comes from its user's
-     * `type`, so this adds nothing; it is kept for readable test setup.
-     */
-    public function company(): static
-    {
-        return $this;
-    }
-
-    /**
-     * State for vendor profiles. A profile's kind comes from its user's
-     * `type`, so this adds nothing; it is kept for readable test setup.
-     */
-    public function vendor(): static
-    {
-        return $this;
-    }
-
-    /**
-     * State for core (internal) profiles. A profile's kind comes from its user's
-     * `type`, so this adds nothing; it is kept for readable test setup.
-     */
-    public function core(): static
-    {
-        return $this;
-    }
 }

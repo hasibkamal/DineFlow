@@ -20,15 +20,13 @@ use Spatie\Permission\Models\Role;
  *
  * Three distinct concerns, each with its own rule:
  *
- * - Viewing (viewAny/view): 'role.view' covers Super Admin/Admin/Developer;
- *   Company/Vendor Admins qualify via their assignment scope instead, which
- *   also restricts the list to their own role type (company/vendor/core) —
- *   see RoleService::visibleRoleType().
+ * - Viewing (viewAny/view): 'role.view', or any assignment scope (Super
+ *   Admin, Developer, Manager) — see RoleService::visibleRoleType().
  * - Managing definitions (create/update/delete): Super Admin/Developer only
- *   — even Admin cannot create, edit, or delete a role, regardless of type.
- * - Assigning an existing role to a user (assign): scoped by both role type
- *   and target ownership — see assign()'s docblock for the exact rules per
- *   actor (Admin/Company Admin/Vendor Admin/Super Admin/Developer).
+ *   — even a Manager cannot create, edit, or delete a role.
+ * - Assigning an existing role to a user (assign): the role's type must
+ *   match the user's type (admin or staff), and a Manager may never hand
+ *   out Super Admin or Developer — see assign().
  *
  * A note on `Role $role->type`: every Role instance flowing through this
  * class is the package-configured Spatie\Permission\Models\Role (see
@@ -43,12 +41,9 @@ class RolePolicy
     /**
      * Determine whether the user can view any roles.
      *
-     * Holding 'role.view' covers Super Admin/Admin/Developer; Company/Vendor
-     * Admins instead qualify via their role-assignment scope. Passing this
-     * check only grants entry to the Roles screen — RoleController must
-     * additionally filter the actual list via RoleService::visibleRoleType(),
-     * so a Company Admin only ever sees company-type roles, a Vendor Admin
-     * only vendor-type, and Admin only core-type.
+     * Holding 'role.view', or any role-assignment scope (Super Admin,
+     * Developer, Manager), grants entry to the Roles screen. RoleController
+     * filters the list itself via RoleService::visibleRoleType().
      */
     public function viewAny(User $user): bool
     {
@@ -69,8 +64,8 @@ class RolePolicy
      * Determine whether the user can create roles.
      *
      * Role *definitions* (create/update/delete) are managed exclusively by
-     * Super Admin/Developer — even Admin, who can view and assign core-type
-     * roles, may not create new ones. Assigning an existing role to a user
+     * Super Admin/Developer — even a Manager, who can view and assign roles,
+     * may not create new ones. Assigning an existing role to a user
      * is a separate concern, see assign().
      */
     public function create(User $user): bool
@@ -113,13 +108,12 @@ class RolePolicy
     /**
      * Determine whether the user can assign the given role to the target user.
      *
-     * A role's type must always match the target's own user type — Customer
-     * users only ever get customer-type roles, Company users only
-     * company-type, Vendor users only vendor-type, Core users only
-     * core-type — regardless of the actor's own scope. Beyond that:
+     * A role's type must always match the target's own user type — admin
+     * users only get admin roles, staff users only staff roles — regardless
+     * of the actor's own scope. Beyond that:
      *
      * - Super Admin / Developer: any matching-type role, to any user.
-     * - Admin: core-type roles (except Super Admin/Developer), to core users.
+     * - Manager: any matching-type role except Super Admin/Developer.
      * - Anyone else: nothing.
      */
     public function assign(User $user, Role $role, User $target): bool
@@ -154,7 +148,7 @@ class RolePolicy
      * to / view, based on their own management role:
      *
      * - Super Admin / Developer: unrestricted.
-     * - Admin: core-type users only.
+     * - Manager: admin and staff users, but not Super Admin/Developer roles.
      * - Anyone else: no assignment access (null).
      */
     public function assignmentScopeFor(User $user): ?RoleAssignmentScopeDTO
@@ -163,8 +157,8 @@ class RolePolicy
             return new RoleAssignmentScopeDTO(unrestricted: true);
         }
 
-        if ($user->hasRole(RolesEnum::Admin->value)) {
-            return new RoleAssignmentScopeDTO(unrestricted: false, userType: UserType::Core);
+        if ($user->hasRole(RolesEnum::Manager->value)) {
+            return new RoleAssignmentScopeDTO(unrestricted: false);
         }
 
         return null;
@@ -183,7 +177,7 @@ class RolePolicy
             return true;
         }
 
-        return $target->type === $scope->userType;
+        return $scope->userType === null || $target->type === $scope->userType;
     }
 
     /**
@@ -195,15 +189,15 @@ class RolePolicy
             return false;
         }
 
-        return $scope->unrestricted || $role->type === $scope->userType->value;
+        return $scope->unrestricted || $scope->userType === null || $role->type === $scope->userType->value;
     }
 
     /**
      * Determine whether the given scope permits assigning this role *to a user*.
      *
      * Matches scopeAllowsRole()'s type check, but additionally withholds
-     * Super Admin and Developer from every restricted actor — an Admin may
-     * hand out any other core-type role, but never these two highest-
+     * Super Admin and Developer from every restricted actor — a Manager may
+     * hand out any other role, but never these two highest-
      * privilege roles. Only an unrestricted actor (Super Admin/Developer)
      * may assign Super Admin or Developer.
      */
@@ -229,6 +223,6 @@ class RolePolicy
      */
     private static function restrictedAssignmentRoleNames(): array
     {
-        return [RolesEnum::SuperAdmin->value, RolesEnum::Developer->value];
+        return RolesEnum::protectedValues();
     }
 }

@@ -31,6 +31,7 @@ import {
     PrintDialog,
 } from './DeskDialogs';
 import type { PayJob, PrintJob } from './DeskDialogs';
+import { useReceiptSettings } from './Ticket';
 
 /** What the order desk can do with an order: the row buttons and the panel use it. */
 export interface DeskActions {
@@ -54,6 +55,7 @@ export interface DeskState {
 
 /** The desk's dialogs and the details panel, and the actions that open them. */
 export function useOrderDesk(list: Order[] = [], initial: Order | null = null) {
+    const settings = useReceiptSettings();
     const [state, setState] = useState<DeskState>({
         detail: initial,
         print: null,
@@ -86,9 +88,19 @@ export function useOrderDesk(list: Order[] = [], initial: Order | null = null) {
                 },
             });
         },
-        bill: (order) => set({ print: { slip: billSlip(order, 'bill') } }),
+        bill: (order) =>
+            set({
+                print: {
+                    slip: billSlip(order, 'bill', 0, payOf(order), settings),
+                },
+            }),
         receipt: (order) =>
-            set({ print: { slip: billSlip(order, 'receipt'), seg: true } }),
+            set({
+                print: {
+                    slip: billSlip(order, 'receipt', 0, payOf(order), settings),
+                    seg: true,
+                },
+            }),
         pay: (order, edit = false) => set({ pay: { order, edit } }),
         cancel: (order) => set({ cancel: order }),
         decline: (order) =>
@@ -120,6 +132,7 @@ export function OrderDesk({
     page?: boolean;
 }) {
     const { state, set, actions } = desk;
+    const settings = useReceiptSettings();
 
     return (
         <>
@@ -154,12 +167,14 @@ export function OrderDesk({
                             ? null
                             : {
                                   slip: billSlip(
-                                      { ...order, items: order.items },
+                                      order,
                                       'receipt',
                                       got,
                                       pay,
+                                      settings,
                                   ),
                                   paid: true,
+                                  auto: settings.auto_print_receipt,
                               },
                     })
                 }
