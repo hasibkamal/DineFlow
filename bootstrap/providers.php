@@ -7,6 +7,7 @@ use App\Modules\Dashboard\Providers\DashboardServiceProvider;
 use App\Modules\Notification\Providers\NotificationServiceProvider;
 use App\Modules\Order\Providers\OrderServiceProvider;
 use App\Modules\Product\Providers\ProductServiceProvider;
+use App\Modules\Report\Providers\ReportServiceProvider;
 use App\Modules\User\Providers\UserServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\EventServiceProvider;
@@ -20,6 +21,7 @@ return [
     ProductServiceProvider::class,
     OrderServiceProvider::class,
     DashboardServiceProvider::class,
+    ReportServiceProvider::class,
     UserServiceProvider::class,
     NotificationServiceProvider::class,
 ];

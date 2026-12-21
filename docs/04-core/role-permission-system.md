@@ -43,11 +43,12 @@ Each module defines `app/Modules/{Module}/Enums/{Module}Permission.php` using `m
 | Notification (`NotificationPermission`) | `notification.{view,send}` |
 | Order (`OrderPermission`) | `order.{view,edit,delete}` |
 | Product (`ProductPermission`) | `product.{view,create,edit,delete,view-all}`, `product.category.{view,create,edit,delete,view-all}` |
+| Report (`ReportPermission`) | `report.view`, `report.daily-close` |
 | User (`UserPermission`) | `user.{view,create,edit,delete,activate,deactivate,suspend,view-all,security}`, `user.profile.edit`, `web.user.profile.{view,edit}` |
 
 ## Data Scoping
 
-Only `UserProfilePolicy` scopes by user type: admin users can manage every user, and staff can manage none. The other policies (Product, Category, CMS, Order, Dashboard, Notification, Role, Permission) check permissions only. The Dashboard policy also requires an admin user, and `OrderPolicy::create`, which gates the staff ordering screen, allows admin and staff users without a permission.
+Only `UserProfilePolicy` scopes by user type: admin users can manage every user, and staff can manage none. The other policies (Product, Category, CMS, Order, Dashboard, Notification, Role, Permission) check permissions only. The Dashboard and Report policies also require an admin user, and `OrderPolicy::create`, which gates the staff ordering screen, allows admin and staff users without a permission.
 
 ## Role → Permission Assignment
 

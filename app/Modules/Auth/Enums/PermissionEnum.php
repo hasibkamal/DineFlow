@@ -7,6 +7,7 @@ use App\Modules\Dashboard\Enums\DashboardPermission;
 use App\Modules\Notification\Enums\NotificationPermission;
 use App\Modules\Order\Enums\OrderPermission;
 use App\Modules\Product\Enums\ProductPermission;
+use App\Modules\Report\Enums\ReportPermission;
 use App\Modules\User\Enums\UserPermission;
 
 /**
@@ -30,6 +31,7 @@ final class PermissionEnum
             ...NotificationPermission::values(),
             ...OrderPermission::values(),
             ...ProductPermission::values(),
+            ...ReportPermission::values(),
             ...UserPermission::values(),
         ];
     }

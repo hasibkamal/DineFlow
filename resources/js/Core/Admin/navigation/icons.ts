@@ -10,6 +10,11 @@ export const navigationIcons: Record<string, string> = {
     cancelled: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6',
     transactions:
         'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.1M18 15v.1',
+    itemsales: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6',
+    itemsummary: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3',
+    daily: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+    dayclose: 'M4 9h16v11H4zM8 9V6a4 4 0 0 1 8 0v3M12 13v3',
+    download: 'M12 4v11M7 11l5 5 5-5M4 20h16',
     products: 'M5 3v7a3 3 0 0 0 6 0V3M8 3v18M17 3c-2 0-3 3-3 6s1 4 3 4v8',
     categories: 'M4 4h7l9 9-7 7-9-9zM8 8v.1',
     tables: 'M4 8h16M6 8v11M18 8v11M9 4h6',
