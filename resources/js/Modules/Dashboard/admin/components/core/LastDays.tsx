@@ -1,52 +1,39 @@
-import { yen } from '@/Modules/Product/admin/components/menu/format';
-import type { SalesStats } from '../../types/dashboard';
-import { Card } from './Card';
+import { yen } from '@/Modules/Order/admin/composables/orders/desk';
 
-/** Sales for each of the last ten days, with the daily average. */
+import { dayLong, localDay } from '../../composables/dashboard';
+import type { SalesStats } from '../../types/dashboard';
+
+import { Bars, shortYen } from './Bars';
+
+/** Restaurant and Uber sales for each of the last ten days. */
 export function LastDays({ days }: { days: SalesStats['days'] }) {
-    const top = Math.max(1, ...days.map((day) => day.total));
-    const average =
-        days.reduce((sum, day) => sum + day.total, 0) /
-        Math.max(1, days.length);
+    const before = days.slice(0, -1);
+    const average = before.length
+        ? before.reduce((sum, day) => sum + day.restaurant + day.uber, 0) /
+          before.length
+        : 0;
 
     return (
-        <Card
-            title="Last 10 days"
-            aside={
-                <span className="text-sm text-[#58636F]">
-                    {yen(average)} a day on average
-                </span>
-            }
-            className="lg:col-span-7"
-        >
-            <ul className="space-y-1.5">
-                {days.map((day) => (
-                    <li
-                        key={day.date}
-                        className="grid grid-cols-[86px_1fr_90px] items-center gap-3 text-sm"
-                    >
-                        <span className="text-[#58636F]">
-                            {new Date(day.date + 'T00:00').toLocaleDateString(
-                                'en-GB',
-                                {
-                                    weekday: 'short',
-                                    day: 'numeric',
-                                    month: 'short',
-                                },
-                            )}
-                        </span>
-                        <span className="h-2.5 rounded bg-[#EEF1F4]">
-                            <span
-                                className="block h-2.5 rounded bg-[#1F5FBF]"
-                                style={{ width: `${(day.total / top) * 100}%` }}
-                            />
-                        </span>
-                        <b className="text-right font-semibold tabular-nums">
-                            {yen(day.total)}
-                        </b>
-                    </li>
-                ))}
-            </ul>
-        </Card>
+        <section className="card ten">
+            <header>
+                <h2>Last 10 days</h2>
+                <p>{yen(average)} a day on average</p>
+            </header>
+            <Bars
+                stacked
+                rows={days.map((day) => ({
+                    label: String(localDay(day.date).getDate()),
+                    long: dayLong(day.date),
+                    v: [day.restaurant, day.uber],
+                }))}
+                series={[
+                    { name: 'Restaurant', c: 's1' },
+                    { name: 'Uber', c: 's2' },
+                ]}
+                fmt={yen}
+                axis={shortYen}
+                label="Last 10 days"
+            />
+        </section>
     );
 }

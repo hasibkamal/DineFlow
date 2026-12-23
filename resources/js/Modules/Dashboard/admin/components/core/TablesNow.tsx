@@ -1,51 +1,60 @@
-import { clsx } from 'clsx';
+import { Link } from '@inertiajs/react';
+
+import {
+    ago,
+    TAKEOUT,
+    tableName,
+} from '@/Modules/Order/admin/composables/orders/desk';
+import ordersRoutes from '@/routes/admin/orders';
+
 import type { SalesStats } from '../../types/dashboard';
-import { Card } from './Card';
 
-const minutesSince = (iso: string): number =>
-    Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
-
-const legend = (
-    <span className="flex gap-3 text-sm text-[#58636F]">
-        <span className="flex items-center gap-1.5">
-            <i className="size-3 rounded-[3px] bg-[#1E8A4C]" />
-            Empty
-        </span>
-        <span className="flex items-center gap-1.5">
-            <i className="size-3 rounded-[3px] bg-[#C8372D]" />
-            Occupied
-        </span>
-    </span>
-);
-
-/** Every active table: green when empty, red with minutes seated when occupied. */
-export function TablesNow({ tables }: { tables: SalesStats['tables'] }) {
+/** Every active table: green when empty, red with the time seated when occupied. */
+export function TablesNow({
+    tables,
+    now,
+}: {
+    tables: SalesStats['tables'];
+    now: number | null;
+}) {
     return (
-        <Card title="Tables now" aside={legend} className="lg:col-span-4">
-            {tables.length === 0 ? (
-                <p className="text-[#58636F]">No tables yet.</p>
-            ) : (
-                <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-4">
-                    {tables.map((table) => (
-                        <li
+        <section className="card tabs">
+            <header>
+                <h2>Tables now</h2>
+                <p className="lg">
+                    <i className="g" />
+                    Empty
+                    <i className="r" />
+                    Occupied
+                </p>
+            </header>
+            <div className="mini">
+                {tables.map((table) => {
+                    const short =
+                        table.number === TAKEOUT ? 'TO' : table.number;
+
+                    return table.order_id ? (
+                        <Link
                             key={table.number}
-                            className={clsx(
-                                'grid h-[58px] place-content-center rounded-[10px] text-center text-white',
-                                table.since ? 'bg-[#C8372D]' : 'bg-[#1E8A4C]',
-                            )}
+                            href={ordersRoutes.show.url(table.order_id)}
+                            className="busy"
+                            aria-label={`${tableName(table.number)}, Occupied`}
                         >
-                            <b className="text-lg leading-tight font-extrabold">
-                                {table.number}
-                            </b>
-                            {table.since && (
-                                <small className="text-xs font-semibold">
-                                    {minutesSince(table.since)} min
-                                </small>
-                            )}
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </Card>
+                            <b>{short}</b>
+                            <small>
+                                {now === null ? null : ago(table.since, now)}
+                            </small>
+                        </Link>
+                    ) : (
+                        <span
+                            key={table.number}
+                            aria-label={`${tableName(table.number)}, Empty`}
+                        >
+                            <b>{short}</b>
+                        </span>
+                    );
+                })}
+            </div>
+        </section>
     );
 }

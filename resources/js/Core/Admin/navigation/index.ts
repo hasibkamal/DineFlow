@@ -42,7 +42,7 @@ export const navigation: NavigationTree[] = [
     {
         id: 'dashboard',
         type: 'item',
-        path: '/admin/dashboard/core',
+        path: '/admin/dashboard',
         title: 'Dashboard',
         icon: 'dashboard',
         userTypes: ['admin'],

@@ -216,7 +216,7 @@ Products and categories without a photo show a dish drawing. The `art` column st
 User → Fortify login → session → `check` middleware → Inertia pages
 ```
 
-`Auth\Http\Responses\LoginResponse` decides where to go after login: admin users go to `/admin/dashboard/core` and staff to the staff screen (`/tables`).
+`Auth\Http\Responses\LoginResponse` decides where to go after login: admin users go to `/admin/dashboard` and staff to the staff screen (`/tables`).
 
 ### API
 

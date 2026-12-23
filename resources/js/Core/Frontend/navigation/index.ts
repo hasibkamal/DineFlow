@@ -36,7 +36,7 @@ export const accountMenuItems: AccountMenuItem[] = [
     // Admin
     {
         name: 'Dashboard',
-        href: '/admin/dashboard/core',
+        href: '/admin/dashboard',
         Icon: Squares2X2Icon,
         userTypes: ['admin'],
         permission: 'dashboard.core.view',

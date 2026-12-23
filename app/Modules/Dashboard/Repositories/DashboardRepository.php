@@ -4,8 +4,10 @@ namespace App\Modules\Dashboard\Repositories;
 
 use App\Modules\CMS\Models\Table;
 use App\Modules\Order\Enums\OrderStatus;
+use App\Modules\Order\Enums\OrderType;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
+use App\Modules\Order\Models\OrderRound;
 use App\Modules\Product\Enums\ProductStatus;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductCategory;
@@ -13,8 +15,6 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 class DashboardRepository
@@ -104,96 +104,137 @@ class DashboardRepository
     // ──────────────────────────────────────────────────────────────────────────
 
     /**
-     * Today's sales and what is happening on the floor, for the dashboard: the
-     * day's total against the same weekday last week, the payment split, order
-     * counts, which tables are occupied, sales by hour, best sellers and the last
-     * ten days. Cancelled and archived orders never count as sales.
+     * When an order counts as sold: when it was paid, or when it was ordered if it was never paid.
+     */
+    private const SALE_TIME = 'COALESCE(paid_at, order_date)';
+
+    /**
+     * The sales of a period and what is happening on the floor, for the dashboard.
+     *
+     * Sales are completed orders, counted when they were paid. The period is compared with the
+     * same weekday last week (one day) or the same number of days before (longer periods); a
+     * period that ends today is compared up to the same time of day.
      *
      * @return array{
-     *     total: float, last_week: float, orders: int, average: float,
-     *     payments: array{cash: float, card: float, paypay: float},
-     *     now: array{cancel_requests: int, pending: int, unpaid: float, completed: int, canceled: int},
-     *     tables: list<array{number: string, since: string|null}>,
-     *     hours: list<array{hour: int, today: float, last_week: float}>,
-     *     best: list<array{name: string, name_ja: string|null, art: string|null, quantity: int, amount: float}>,
-     *     days: list<array{date: string, total: float}>,
+     *     total: int, orders: int, average: int, uber: int,
+     *     payments: array{cash: int, card: int, paypay: int},
+     *     compare: array{total: int, from: string, days: int},
+     *     now: array{cancel_requests: int, print_requests: int, pending: int, unpaid: int, completed: int, canceled: int},
+     *     tables: list<array{number: string, since: string|null, order_id: int|null}>,
+     *     hours: list<array{hour: int, current: int, previous: int}>,
+     *     best: list<array{product_id: int|null, name: string, name_ja: string|null, art: string|null, price: int, quantity: int, amount: int}>,
+     *     days: list<array{date: string, restaurant: int, uber: int}>,
+     *     months: array{year: int, current: list<int>, previous: list<int>},
      * }
      */
-    public function getSalesStats(CarbonInterface $now): array
+    public function getSalesStats(CarbonInterface $from, CarbonInterface $to, CarbonInterface $now): array
     {
-        $today = CarbonImmutable::instance($now)->startOfDay();
-        $lastWeek = $today->subWeek();
+        $now = CarbonImmutable::instance($now);
+        $start = CarbonImmutable::instance($from)->startOfDay();
+        $end = CarbonImmutable::instance($to)->startOfDay()->addDay();
+        $days = max(1, (int) round($start->diffInDays($end)));
+        $back = $days === 1 ? 7 : $days;
+        $compareStart = $start->subDays($back);
+        $compareEnd = ($end->isAfter($now) ? $now : $end)->subDays($back);
 
-        $todayOrders = $this->ordersBetween($today, $today->endOfDay());
-        $lastWeekOrders = $this->ordersBetween($lastWeek, $lastWeek->endOfDay());
-        $sales = $todayOrders->where('order_status', '!=', OrderStatus::Canceled);
-        $total = round((float) $sales->sum('total_amount'), 2);
+        $current = $this->salesTotals($start, $end);
+        $previous = $this->salesTotals($compareStart, $compareEnd);
 
         return [
-            'total' => $total,
-            'last_week' => round((float) $lastWeekOrders->where('order_status', '!=', OrderStatus::Canceled)->sum('total_amount'), 2),
-            'orders' => $sales->count(),
-            'average' => $sales->isEmpty() ? 0.0 : round($total / $sales->count(), 2),
-            'payments' => [
-                'cash' => round((float) $sales->sum('cash_amount'), 2),
-                'card' => round((float) $sales->sum('card_amount'), 2),
-                'paypay' => round((float) $sales->sum('paypay_amount'), 2),
-            ],
-            'now' => $this->happeningNow($todayOrders),
+            ...$current,
+            'average' => $current['orders'] > 0 ? (int) round($current['total'] / $current['orders']) : 0,
+            'compare' => ['total' => $previous['total'], 'from' => $compareStart->toDateString(), 'days' => $days],
+            'now' => $this->happeningNow(),
             'tables' => $this->tablesNow(),
-            'hours' => $this->salesByHour($sales, $lastWeekOrders->where('order_status', '!=', OrderStatus::Canceled)),
-            'best' => $this->bestSellers($sales->pluck('id')->all()),
-            'days' => $this->lastDays($today, 10),
+            'hours' => $this->salesByHour($start, $end, $compareStart, $end->subDays($back)),
+            'best' => $this->bestSellers($start, $end),
+            'days' => $this->lastDays($now->startOfDay(), 10),
+            'months' => $this->ordersByMonth($now->year),
         ];
     }
 
     /**
-     * @return Collection<int, Order>
+     * Completed, non-archived orders sold in [from, to).
      */
-    private function ordersBetween(CarbonInterface $from, CarbonInterface $to): Collection
+    private function sales(CarbonInterface $from, CarbonInterface $to): Builder
     {
         return Order::query()
             ->withoutArchived()
-            ->whereBetween('created_at', [$from, $to])
-            ->get(['id', 'order_status', 'payment_status', 'total_amount', 'cash_amount', 'card_amount', 'paypay_amount', 'created_at']);
+            ->where('order_status', OrderStatus::Completed)
+            ->whereRaw(self::SALE_TIME.' >= ?', [$from])
+            ->whereRaw(self::SALE_TIME.' < ?', [$to]);
     }
 
     /**
-     * Open order counts (any day) plus today's completed and cancelled orders.
-     *
-     * @param  Collection<int, Order>  $todayOrders
-     * @return array{cancel_requests: int, pending: int, unpaid: float, completed: int, canceled: int}
+     * @return array{total: int, orders: int, uber: int, payments: array{cash: int, card: int, paypay: int}}
      */
-    private function happeningNow(Collection $todayOrders): array
+    private function salesTotals(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $row = $this->sales($from, $to)
+            ->toBase()
+            ->selectRaw('COUNT(*) as orders, COALESCE(SUM(total_amount), 0) as total')
+            ->selectRaw('COALESCE(SUM(CASE WHEN order_type = ? THEN total_amount ELSE 0 END), 0) as uber', [OrderType::Uber->value])
+            ->selectRaw('COALESCE(SUM(cash_amount), 0) as cash, COALESCE(SUM(card_amount), 0) as card, COALESCE(SUM(paypay_amount), 0) as paypay')
+            ->first();
+
+        return [
+            'total' => $this->yen($row->total),
+            'orders' => (int) $row->orders,
+            'uber' => $this->yen($row->uber),
+            'payments' => [
+                'cash' => $this->yen($row->cash),
+                'card' => $this->yen($row->card),
+                'paypay' => $this->yen($row->paypay),
+            ],
+        ];
+    }
+
+    /**
+     * Open orders (any day): cancel requests, rounds waiting to print, the open count and the amount not
+     * paid yet; plus every completed and cancelled order.
+     *
+     * @return array{cancel_requests: int, print_requests: int, pending: int, unpaid: int, completed: int, canceled: int}
+     */
+    private function happeningNow(): array
+    {
+        $open = Order::query()->withoutArchived()->whereIn('order_status', OrderStatus::open());
+        $counts = Order::query()
+            ->withoutArchived()
+            ->whereIn('order_status', [OrderStatus::Completed, OrderStatus::Canceled])
+            ->toBase()
+            ->selectRaw('order_status, COUNT(*) as count')
+            ->groupBy('order_status')
+            ->pluck('count', 'order_status');
+
+        return [
+            'cancel_requests' => (clone $open)->where('order_status', OrderStatus::CancelRequest)->count(),
+            'print_requests' => OrderRound::query()
+                ->where('is_printed', false)
+                ->whereIn('order_id', (clone $open)->select('id'))
+                ->count(),
+            'pending' => (clone $open)->count(),
+            'unpaid' => $this->yen((clone $open)->sum('total_amount')),
+            'completed' => (int) ($counts[OrderStatus::Completed->value] ?? 0),
+            'canceled' => (int) ($counts[OrderStatus::Canceled->value] ?? 0),
+        ];
+    }
+
+    /**
+     * Active tables in their natural order, with the oldest open order on each (null when empty).
+     *
+     * @return list<array{number: string, since: string|null, order_id: int|null}>
+     */
+    private function tablesNow(): array
     {
         $open = Order::query()
             ->withoutArchived()
             ->whereIn('order_status', OrderStatus::open())
-            ->get(['order_status', 'payment_status', 'total_amount']);
-
-        return [
-            'cancel_requests' => $open->where('order_status', OrderStatus::CancelRequest)->count(),
-            'pending' => $open->count(),
-            'unpaid' => round((float) $open->where('payment_status', '!=', 'paid')->sum('total_amount'), 2),
-            'completed' => $todayOrders->where('order_status', OrderStatus::Completed)->count(),
-            'canceled' => $todayOrders->where('order_status', OrderStatus::Canceled)->count(),
-        ];
-    }
-
-    /**
-     * Active tables in their natural order, with when the running order began (null when empty).
-     *
-     * @return list<array{number: string, since: string|null}>
-     */
-    private function tablesNow(): array
-    {
-        $since = Order::query()
-            ->withoutArchived()
-            ->whereIn('order_status', OrderStatus::open())
             ->whereNotNull('table_number')
-            ->selectRaw('table_number, MIN(created_at) as since')
-            ->groupBy('table_number')
-            ->pluck('since', 'table_number');
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get(['id', 'table_number', 'created_at'])
+            ->unique('table_number')
+            ->keyBy('table_number');
 
         return Table::active()
             ->withoutArchived()
@@ -201,90 +242,125 @@ class DashboardRepository
             ->pluck('number')
             ->map(fn (string $number): array => [
                 'number' => $number,
-                'since' => isset($since[$number]) ? Carbon::parse($since[$number])->toIso8601String() : null,
+                'since' => $open->get($number)?->created_at?->toIso8601String(),
+                'order_id' => $open->get($number)?->id,
             ])
             ->values()
             ->all();
     }
 
     /**
-     * Sales per hour for the hours either day had orders (at least 11:00–22:00).
+     * Sales per hour in the period and in the whole compared days, from 11:00 to 23:00 and any other
+     * hour that had sales.
      *
-     * @param  Collection<int, Order>  $today
-     * @param  Collection<int, Order>  $lastWeek
-     * @return list<array{hour: int, today: float, last_week: float}>
+     * @return list<array{hour: int, current: int, previous: int}>
      */
-    private function salesByHour(Collection $today, Collection $lastWeek): array
+    private function salesByHour(CarbonInterface $from, CarbonInterface $to, CarbonInterface $compareFrom, CarbonInterface $compareTo): array
     {
-        $byHour = fn (Collection $orders): Collection => $orders
-            ->groupBy(fn (Order $order): int => (int) $order->created_at->format('G'))
-            ->map(fn (Collection $group): float => round((float) $group->sum('total_amount'), 2));
+        $byHour = fn (CarbonInterface $from, CarbonInterface $to) => $this->sales($from, $to)
+            ->toBase()
+            ->selectRaw('HOUR('.self::SALE_TIME.') as hour, SUM(total_amount) as total')
+            ->groupByRaw('HOUR('.self::SALE_TIME.')')
+            ->pluck('total', 'hour');
 
-        $todayByHour = $byHour($today);
-        $lastWeekByHour = $byHour($lastWeek);
-        $hours = $todayByHour->keys()->merge($lastWeekByHour->keys())->merge([11, 22]);
+        $current = $byHour($from, $to);
+        $previous = $byHour($compareFrom, $compareTo);
+        $hours = $current->keys()->merge($previous->keys())->merge([11, 23]);
 
         return collect(range($hours->min(), $hours->max()))
             ->map(fn (int $hour): array => [
                 'hour' => $hour,
-                'today' => $todayByHour[$hour] ?? 0.0,
-                'last_week' => $lastWeekByHour[$hour] ?? 0.0,
+                'current' => $this->yen($current[$hour] ?? 0),
+                'previous' => $this->yen($previous[$hour] ?? 0),
             ])
             ->all();
     }
 
     /**
-     * The six items with the most sales across the given orders.
+     * The six items, per price, with the most sales in the period.
      *
-     * @param  list<int>  $orderIds
-     * @return list<array{name: string, name_ja: string|null, art: string|null, quantity: int, amount: float}>
+     * @return list<array{product_id: int|null, name: string, name_ja: string|null, art: string|null, price: int, quantity: int, amount: int}>
      */
-    private function bestSellers(array $orderIds): array
+    private function bestSellers(CarbonInterface $from, CarbonInterface $to): array
     {
-        if ($orderIds === []) {
-            return [];
-        }
-
-        return OrderItem::query()
-            ->whereIn('order_id', $orderIds)
-            ->with('product:id,name,name_ja,art')
-            ->get(['id', 'product_id', 'price', 'quantity'])
+        $items = OrderItem::query()
+            ->whereIn('order_id', $this->sales($from, $to)->select('id'))
+            ->where('quantity', '>', 0)
+            ->toBase()
+            ->selectRaw('product_id, price + 0 as price, SUM(quantity) as quantity, SUM(quantity * price) as amount')
             ->groupBy('product_id')
-            ->map(fn (Collection $items): array => [
-                'name' => (string) $items->first()->product?->name,
-                'name_ja' => $items->first()->product?->name_ja,
-                'art' => $items->first()->product?->art,
-                'quantity' => (int) $items->sum(fn (OrderItem $item): int => (int) $item->quantity),
-                'amount' => round($items->sum(fn (OrderItem $item): float => $item->subtotal()), 2),
+            ->groupByRaw('price + 0')
+            ->orderByDesc('amount')
+            ->limit(6)
+            ->get();
+
+        $products = Product::query()
+            ->whereIn('id', $items->pluck('product_id')->filter())
+            ->get(['id', 'name', 'name_ja', 'art'])
+            ->keyBy('id');
+
+        return $items
+            ->map(fn (object $item): array => [
+                'product_id' => $item->product_id === null ? null : (int) $item->product_id,
+                'name' => $products->get($item->product_id)?->name ?? 'Removed product',
+                'name_ja' => $products->get($item->product_id)?->name_ja,
+                'art' => $products->get($item->product_id)?->art,
+                'price' => $this->yen($item->price),
+                'quantity' => (int) round((float) $item->quantity),
+                'amount' => $this->yen($item->amount),
             ])
-            ->sortByDesc('amount')
-            ->take(6)
-            ->values()
             ->all();
     }
 
     /**
-     * Daily sales for the given number of days, ending today.
+     * Restaurant and Uber sales for each of the given number of days, ending today.
      *
-     * @return list<array{date: string, total: float}>
+     * @return list<array{date: string, restaurant: int, uber: int}>
      */
-    private function lastDays(CarbonInterface $today, int $days): array
+    private function lastDays(CarbonImmutable $today, int $days): array
     {
         $from = $today->subDays($days - 1);
-        $totals = Order::query()
-            ->withoutArchived()
-            ->where('order_status', '!=', OrderStatus::Canceled)
-            ->whereBetween('created_at', [$from, $today->endOfDay()])
-            ->selectRaw('DATE(created_at) as day, SUM(total_amount) as total')
-            ->groupBy('day')
-            ->pluck('total', 'day');
+        $rows = $this->sales($from, $today->addDay())
+            ->toBase()
+            ->selectRaw('DATE('.self::SALE_TIME.') as day, SUM(total_amount) as total')
+            ->selectRaw('SUM(CASE WHEN order_type = ? THEN total_amount ELSE 0 END) as uber', [OrderType::Uber->value])
+            ->groupByRaw('DATE('.self::SALE_TIME.')')
+            ->get()
+            ->keyBy('day');
 
         return collect(range(0, $days - 1))
-            ->map(function (int $offset) use ($from, $totals): array {
+            ->map(function (int $offset) use ($from, $rows): array {
                 $date = $from->addDays($offset)->toDateString();
+                $row = $rows->get($date);
+                $uber = $this->yen($row->uber ?? 0);
 
-                return ['date' => $date, 'total' => round((float) ($totals[$date] ?? 0), 2)];
+                return ['date' => $date, 'restaurant' => $this->yen($row->total ?? 0) - $uber, 'uber' => $uber];
             })
             ->all();
+    }
+
+    /**
+     * Completed orders per month of this year and of last year.
+     *
+     * @return array{year: int, current: list<int>, previous: list<int>}
+     */
+    private function ordersByMonth(int $year): array
+    {
+        $months = function (int $year): array {
+            $counts = $this->sales(CarbonImmutable::create($year), CarbonImmutable::create($year + 1))
+                ->toBase()
+                ->selectRaw('MONTH('.self::SALE_TIME.') as month, COUNT(*) as count')
+                ->groupByRaw('MONTH('.self::SALE_TIME.')')
+                ->pluck('count', 'month');
+
+            return array_map(fn (int $month): int => (int) ($counts[$month] ?? 0), range(1, 12));
+        };
+
+        return ['year' => $year, 'current' => $months($year), 'previous' => $months($year - 1)];
+    }
+
+    private function yen(mixed $amount): int
+    {
+        return (int) round((float) $amount);
     }
 }

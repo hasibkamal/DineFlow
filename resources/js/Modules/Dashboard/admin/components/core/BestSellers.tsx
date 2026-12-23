@@ -1,39 +1,33 @@
-import { yen } from '@/Modules/Product/admin/components/menu/format';
+import { yen } from '@/Modules/Order/admin/composables/orders/desk';
 import { MenuDish } from '@/Modules/Product/admin/components/menu/MenuDish';
-import type { SalesStats } from '../../types/dashboard';
-import { Card } from './Card';
 
-/** Today's six best-selling items by amount. */
+import type { SalesStats } from '../../types/dashboard';
+
+/** The period's six best-selling items by amount. */
 export function BestSellers({ best }: { best: SalesStats['best'] }) {
     return (
-        <Card title="Best sellers" className="lg:col-span-5">
-            {best.length === 0 ? (
-                <p className="text-[#58636F]">No sales yet today.</p>
-            ) : (
-                <ol className="divide-y divide-[#DADFE5]">
+        <section className="card best">
+            <h2>Best sellers</h2>
+            {best.length ? (
+                <ol>
                     {best.map((item) => (
-                        <li
-                            key={item.name}
-                            className="flex items-center gap-3 py-2"
-                        >
+                        <li key={`${item.product_id}-${item.price}`}>
                             <MenuDish
                                 art={item.art}
                                 names={[item.name, item.name_ja]}
-                                className="size-10 shrink-0 rounded-full"
+                                className="dish"
                             />
-                            <span className="flex-1 leading-tight">
-                                <b className="font-semibold">{item.name}</b>
-                                <small className="block text-[13px] text-[#58636F]">
-                                    {item.quantity} sold
-                                </small>
+                            <span>
+                                {item.name}
+                                <small>{item.quantity} sold</small>
                             </span>
-                            <b className="font-bold tabular-nums">
-                                {yen(item.amount)}
-                            </b>
+                            <b>{yen(item.amount)}</b>
                         </li>
                     ))}
                 </ol>
+            ) : (
+                <p className="none">No sales in this period</p>
             )}
-        </Card>
+        </section>
     );
 }

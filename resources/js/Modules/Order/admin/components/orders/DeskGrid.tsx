@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import clsx from 'clsx';
 import type React from 'react';
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 
 import { NavIcon } from '@/Core/Admin/components/Sidebar/NavIcon';
 
@@ -85,6 +85,27 @@ export const PERIODS: Array<[string, string]> = [
     ['year', 'This year'],
     ['custom', 'Choose dates'],
 ];
+
+const NOW_STEP = 30000;
+
+const subscribeNow = (tick: () => void) => {
+    const timer = window.setInterval(tick, NOW_STEP);
+
+    return () => window.clearInterval(timer);
+};
+
+/**
+ * The time now, to the half minute, kept fresh while the page is open (for "minutes ago" and
+ * clocks). It is null on the server and while the page hydrates, because the server's clock and
+ * time zone are not the browser's.
+ */
+export function useNow(): number | null {
+    return useSyncExternalStore(
+        subscribeNow,
+        () => Math.floor(Date.now() / NOW_STEP) * NOW_STEP,
+        () => null,
+    );
+}
 
 /** The period picker, with from and to dates when "Choose dates" is picked. */
 export function PeriodFilter({

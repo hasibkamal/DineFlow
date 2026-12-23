@@ -1,7 +1,6 @@
 import { Head } from '@inertiajs/react';
 import clsx from 'clsx';
 import type React from 'react';
-import { useEffect, useState } from 'react';
 
 import { NavIcon } from '@/Core/Admin/components/Sidebar/NavIcon';
 import AdminLayout from '@/Core/Layouts/AdminLayout';
@@ -15,6 +14,7 @@ import {
     PeriodFilter,
     SearchBox,
     useListVisit,
+    useNow,
 } from '../../components/orders/DeskGrid';
 import type { DeskColumn } from '../../components/orders/DeskGrid';
 import { OrderDesk, useOrderDesk } from '../../components/orders/OrderDesk';
@@ -73,19 +73,6 @@ const EMPTY: Record<View, [string, string]> = {
     canceled: ['No cancelled orders', 'Cancelled orders show up here.'],
     all: ['No orders', 'Try another search.'],
 };
-
-/** Minutes ago, kept fresh while the page is open. */
-function useNow(): number {
-    const [now, setNow] = useState(() => Date.now());
-
-    useEffect(() => {
-        const timer = window.setInterval(() => setNow(Date.now()), 30000);
-
-        return () => window.clearInterval(timer);
-    }, []);
-
-    return now;
-}
 
 export default function AdminOrdersIndex({
     orders,
@@ -226,7 +213,7 @@ function TableCell({ order }: { order: Order }) {
     );
 }
 
-function columnsFor(view: View, now: number): DeskColumn[] {
+function columnsFor(view: View, now: number | null): DeskColumn[] {
     const table: DeskColumn = {
         key: 'table',
         label: 'Table',
@@ -274,7 +261,12 @@ function columnsFor(view: View, now: number): DeskColumn[] {
                         <>
                             {clock(order.order_date ?? order.created_at)}{' '}
                             <small>
-                                {ago(order.order_date ?? order.created_at, now)}
+                                {now === null
+                                    ? null
+                                    : ago(
+                                          order.order_date ?? order.created_at,
+                                          now,
+                                      )}
                             </small>
                         </>
                     ),
@@ -441,13 +433,13 @@ function RequestCard({
 }: {
     order: Order;
     actions: DeskActions;
-    now: number;
+    now: number | null;
 }) {
     return (
         <article className="kt req">
             <header>
                 <b>{nameOf(order)}</b>
-                <span>{ago(order.updated_at, now)}</span>
+                <span>{now === null ? null : ago(order.updated_at, now)}</span>
             </header>
             <p>
                 <b>{staffName(order)}</b> asks to cancel {orderNo(order)}

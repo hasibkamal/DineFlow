@@ -128,7 +128,7 @@ export function SettingsView({ app }: { app: SettingsApp }) {
                         </button>
                     </form>
                     {app.canAccessAdmin && (
-                        <a className="btn line" href="/admin/dashboard/core">
+                        <a className="btn line" href="/admin/dashboard">
                             {t('administration')}
                         </a>
                     )}

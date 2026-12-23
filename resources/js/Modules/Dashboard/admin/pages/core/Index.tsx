@@ -1,43 +1,69 @@
 import { Head } from '@inertiajs/react';
-import React from 'react';
+import type React from 'react';
+
 import AdminLayout from '@/Core/Layouts/AdminLayout';
+import {
+    PeriodFilter,
+    useListVisit,
+    useNow,
+} from '@/Modules/Order/admin/components/orders/DeskGrid';
+import { clock, fDate } from '@/Modules/Order/admin/composables/orders/desk';
+import { core } from '@/routes/admin/dashboard';
+
 import { BestSellers } from '../../components/core/BestSellers';
 import { HappeningNow } from '../../components/core/HappeningNow';
 import { LastDays } from '../../components/core/LastDays';
-import { MenuSummary } from '../../components/core/MenuSummary';
+import { OrdersByMonth } from '../../components/core/OrdersByMonth';
 import { SalesByHour } from '../../components/core/SalesByHour';
 import { SalesHero } from '../../components/core/SalesHero';
 import { TablesNow } from '../../components/core/TablesNow';
-import type { CoreDashboardData } from '../../types/dashboard';
+import { weekday } from '../../composables/dashboard';
+import type {
+    CoreDashboardData,
+    DashboardFilters,
+} from '../../types/dashboard';
 
 interface CoreDashboardProps {
     dashboard: CoreDashboardData;
+    filters: DashboardFilters;
 }
 
-export default function CoreDashboard({ dashboard }: CoreDashboardProps) {
+/** The admin dashboard: the period's sales, what is happening now, and sales over time. */
+export default function CoreDashboard({
+    dashboard,
+    filters,
+}: CoreDashboardProps) {
     const { sales } = dashboard;
-    const today = new Date().toLocaleString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
+    const now = useNow();
+    const stamp = now === null ? null : new Date(now).toISOString();
+    const visit = useListVisit(core.url(), {
+        period: filters.period,
+        from: filters.period === 'custom' ? filters.from : undefined,
+        to: filters.period === 'custom' ? filters.to : undefined,
     });
+    const vsText =
+        sales.compare.days === 1
+            ? `last ${weekday(sales.compare.from)}`
+            : `the ${sales.compare.days} days before`;
+    const vsName = vsText[0].toUpperCase() + vsText.slice(1);
 
     return (
         <>
             <Head title="Dashboard" />
-            <div className="px-(--margin-x) pb-8">
-                <p className="mb-4 text-[15px] text-[#58636F]">{today}</p>
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                    <SalesHero sales={sales} />
-                    <HappeningNow now={sales.now} />
-                    <TablesNow tables={sales.tables} />
-                    <SalesByHour hours={sales.hours} />
-                    <BestSellers best={sales.best} />
-                    <LastDays days={sales.days} />
-                    <MenuSummary dashboard={dashboard} />
+            <div className="od dash transition-content mt-4 px-(--margin-x) pb-8 sm:mt-5 lg:mt-6">
+                <div className="row1">
+                    <p className="today">
+                        {stamp ? `${fDate(stamp)}, ${clock(stamp)}` : null}
+                    </p>
+                    <PeriodFilter filters={filters} onVisit={visit} />
                 </div>
+                <SalesHero sales={sales} vsText={vsText} />
+                <HappeningNow now={sales.now} />
+                <TablesNow tables={sales.tables} now={now} />
+                <SalesByHour hours={sales.hours} vsName={vsName} />
+                <BestSellers best={sales.best} />
+                <LastDays days={sales.days} />
+                <OrdersByMonth months={sales.months} />
             </div>
         </>
     );

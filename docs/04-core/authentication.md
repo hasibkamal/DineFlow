@@ -96,7 +96,7 @@ Fortify owns the `/login`, `/register`, `/forgot-password`, `/reset-password`, `
 
 ```php
 Route::middleware(['web', 'auth', 'verified', 'check'])->group(function () {
-    Route::get('/admin/dashboard/core', [DashboardController::class, 'index'])
+    Route::get('/admin/dashboard', [DashboardController::class, 'index'])
         ->name('admin.dashboard.core');
 });
 ```
