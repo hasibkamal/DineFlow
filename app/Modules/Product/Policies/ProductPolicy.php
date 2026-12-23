@@ -43,6 +43,14 @@ class ProductPolicy
     /**
      * Determine whether the user can delete the product.
      */
+    /**
+     * Changing the menu order of the products in a category.
+     */
+    public function reorder(User $user): bool
+    {
+        return $user->can(ProductPermission::ProductEdit->value);
+    }
+
     public function delete(User $user, Product $product): bool
     {
         return $user->can(ProductPermission::ProductDelete->value);

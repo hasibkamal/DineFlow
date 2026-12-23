@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Product\DTOs\ProductCategoryDTO;
 use App\Modules\Product\Enums\ProductCategoryStatus;
 use App\Modules\Product\Http\Requests\Admin\MoveProductCategoryRequest;
+use App\Modules\Product\Http\Requests\Admin\ReorderProductCategoriesRequest;
 use App\Modules\Product\Http\Requests\Admin\StoreProductCategoryRequest;
 use App\Modules\Product\Http\Requests\Admin\UpdateProductCategoryRequest;
 use App\Modules\Product\Http\Resources\Admin\ProductCategoryResource;
@@ -65,6 +66,16 @@ class ProductCategoryController extends Controller
         $this->authorize('update', $productCategory);
 
         $this->repository->move($productCategory, $request->validated('direction'));
+
+        return back();
+    }
+
+    /**
+     * Save the menu order after a category was dragged to a new place.
+     */
+    public function reorder(ReorderProductCategoriesRequest $request): RedirectResponse
+    {
+        $this->repository->reorder(array_map(intval(...), $request->validated('ids')));
 
         return back();
     }

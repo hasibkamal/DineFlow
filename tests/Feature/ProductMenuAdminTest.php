@@ -208,6 +208,104 @@ test('moving a category needs a valid direction and the edit permission', functi
         ->assertForbidden();
 });
 
+test('dragging saves the categories in the new order', function () {
+    $a = ProductCategory::factory()->create(['sort_order' => 1]);
+    $b = ProductCategory::factory()->create(['sort_order' => 2]);
+    $c = ProductCategory::factory()->create(['sort_order' => 3]);
+
+    $this->actingAs(menuAdmin())
+        ->post(route('admin.product-categories.reorder'), ['ids' => [$c->id, $a->id, $b->id]])
+        ->assertRedirect();
+
+    expect(ProductCategory::orderBy('sort_order')->pluck('id')->all())->toBe([$c->id, $a->id, $b->id])
+        ->and(ProductCategory::orderBy('sort_order')->pluck('sort_order')->all())->toBe([1, 2, 3]);
+});
+
+test('categories left out of a new order keep their place after the listed ones', function () {
+    $a = ProductCategory::factory()->create(['sort_order' => 1]);
+    $b = ProductCategory::factory()->create(['sort_order' => 2]);
+    $added = ProductCategory::factory()->create(['sort_order' => 3]);
+
+    $this->actingAs(menuAdmin())
+        ->post(route('admin.product-categories.reorder'), ['ids' => [$b->id, $a->id]])
+        ->assertRedirect();
+
+    expect(ProductCategory::orderBy('sort_order')->pluck('id')->all())->toBe([$b->id, $a->id, $added->id]);
+});
+
+test('a new order needs known, distinct categories and the edit permission', function () {
+    $a = ProductCategory::factory()->create(['sort_order' => 1]);
+    $b = ProductCategory::factory()->create(['sort_order' => 2]);
+    $archived = ProductCategory::factory()->create(['sort_order' => 3, 'is_archive' => true]);
+
+    $this->actingAs(menuAdmin())
+        ->post(route('admin.product-categories.reorder'), ['ids' => [$a->id, $a->id]])
+        ->assertSessionHasErrors('ids.0');
+    $this->actingAs(menuAdmin())
+        ->post(route('admin.product-categories.reorder'), ['ids' => [$b->id, 999999]])
+        ->assertSessionHasErrors('ids.1');
+    $this->actingAs(menuAdmin())
+        ->post(route('admin.product-categories.reorder'), ['ids' => [$archived->id, $a->id]])
+        ->assertSessionHasErrors('ids.0');
+    $this->actingAs(menuAdmin())
+        ->post(route('admin.product-categories.reorder'), [])
+        ->assertSessionHasErrors('ids');
+    $this->actingAs(menuAdmin(['product.category.view']))
+        ->post(route('admin.product-categories.reorder'), ['ids' => [$b->id, $a->id]])
+        ->assertForbidden();
+
+    expect(ProductCategory::orderBy('sort_order')->pluck('id')->take(2)->all())->toBe([$a->id, $b->id]);
+});
+
+test('dragging saves the products of a category in the new order', function () {
+    $category = ProductCategory::factory()->create();
+    $other = ProductCategory::factory()->create();
+    [$a, $b, $c] = collect([1, 2, 3])->map(fn (int $order) => Product::factory()->create([
+        'category_id' => $category->id, 'sort_order' => $order,
+    ]))->all();
+    $elsewhere = Product::factory()->create(['category_id' => $other->id, 'sort_order' => 1]);
+
+    $this->actingAs(menuAdmin())
+        ->post(route('admin.products.reorder'), ['category_id' => $category->id, 'ids' => [$c->id, $a->id, $b->id]])
+        ->assertRedirect();
+
+    expect(Product::where('category_id', $category->id)->orderBy('sort_order')->pluck('id')->all())->toBe([$c->id, $a->id, $b->id])
+        ->and(Product::where('category_id', $category->id)->orderBy('sort_order')->pluck('sort_order')->all())->toBe([1, 2, 3])
+        ->and($elsewhere->fresh()->sort_order)->toBe(1);
+});
+
+test('products left out of a new order keep their place after the listed ones', function () {
+    $category = ProductCategory::factory()->create();
+    $a = Product::factory()->create(['category_id' => $category->id, 'sort_order' => 1]);
+    $b = Product::factory()->create(['category_id' => $category->id, 'sort_order' => 2]);
+    $unordered = Product::factory()->create(['category_id' => $category->id, 'sort_order' => null]);
+
+    $this->actingAs(menuAdmin())
+        ->post(route('admin.products.reorder'), ['category_id' => $category->id, 'ids' => [$b->id, $a->id]])
+        ->assertRedirect();
+
+    expect(Product::where('category_id', $category->id)->orderBy('sort_order')->pluck('id')->all())->toBe([$b->id, $a->id, $unordered->id]);
+});
+
+test('a new product order needs the category\'s own products and the edit permission', function () {
+    $category = ProductCategory::factory()->create();
+    $other = ProductCategory::factory()->create();
+    $a = Product::factory()->create(['category_id' => $category->id, 'sort_order' => 1]);
+    $b = Product::factory()->create(['category_id' => $category->id, 'sort_order' => 2]);
+    $foreign = Product::factory()->create(['category_id' => $other->id]);
+    $archived = Product::factory()->create(['category_id' => $category->id, 'is_archive' => true]);
+    $post = fn (array $input, ?User $user = null) => $this->actingAs($user ?? menuAdmin())
+        ->post(route('admin.products.reorder'), $input);
+
+    $post(['category_id' => $category->id, 'ids' => [$b->id, $foreign->id]])->assertSessionHasErrors('ids.1');
+    $post(['category_id' => $category->id, 'ids' => [$archived->id, $a->id]])->assertSessionHasErrors('ids.0');
+    $post(['category_id' => $category->id, 'ids' => [$a->id, $a->id]])->assertSessionHasErrors('ids.0');
+    $post(['ids' => [$b->id, $a->id]])->assertSessionHasErrors('category_id');
+    $post(['category_id' => $category->id, 'ids' => [$b->id, $a->id]], menuAdmin(['product.view']))->assertForbidden();
+
+    expect(Product::where('category_id', $category->id)->withoutArchived()->orderBy('sort_order')->pluck('id')->all())->toBe([$a->id, $b->id]);
+});
+
 test('a category keeps its Japanese name', function () {
     Storage::fake('public');
 

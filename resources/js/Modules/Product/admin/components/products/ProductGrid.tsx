@@ -5,15 +5,19 @@ import {
     TrashIcon,
     XMarkIcon,
 } from '@heroicons/react/24/outline';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
+import type { CSSProperties, ReactNode } from 'react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 import { ConfirmModal } from '@/Core/Admin/components';
 import { FormDialog } from '@/Core/Admin/components/Form';
+import { GripIcon } from '@/Core/Admin/components/GripIcon';
+import { moveId, useDragSort } from '@/Core/Admin/composables/useDragSort';
 import { usePermission } from '@/Core/Admin/composables/usePermission';
 import { index as categoriesIndex } from '@/routes/admin/product-categories';
-import { show } from '@/routes/admin/products';
+import { reorder, show } from '@/routes/admin/products';
 
 import type { useProductMenu } from '../../composables/products/useProductMenu';
 import type {
@@ -59,6 +63,52 @@ export function ProductGrid({
     const total = Object.values(categoryCounts).reduce((a, b) => a + b, 0);
     const categoryName = (id: number | null) =>
         categories.find((c) => c.id === id)?.name ?? '';
+
+    /** The order just dropped, shown until the server confirms it. */
+    const [pending, setPending] = useState<number[] | null>(null);
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const shown = pending
+        ? pending
+              .map((id) => byId.get(id))
+              .filter((p): p is Product => p !== undefined)
+        : products;
+
+    /**
+     * Products can be dragged only when one category's whole list is on screen: the order is
+     * per category, and a search or a status filter would leave some of its products out.
+     */
+    const canSort = can('product.edit');
+    const sortable =
+        canSort &&
+        activeCategory !== null &&
+        !filters.search &&
+        (filters.status ?? 'all') === 'all' &&
+        products.length > 1 &&
+        products.length === (categoryCounts[activeCategory] ?? 0);
+
+    const save = (ids: number[]) => {
+        if (activeCategory === null) {
+            return;
+        }
+
+        setPending(ids);
+        router.post(
+            reorder.url(),
+            { category_id: activeCategory, ids },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onError: () => toast.error('Could not save the new order'),
+                onFinish: () => setPending(null),
+            },
+        );
+    };
+
+    const sort = useDragSort({
+        ids: shown.map((p) => p.id),
+        onDrop: save,
+        disabled: !sortable || pending !== null,
+    });
 
     const onSearch = (value: string) => {
         setSearch(value);
@@ -144,12 +194,74 @@ export function ProductGrid({
                     )}
                 </div>
 
-                {products.length ? (
+                {canSort && products.length > 1 && (
+                    <p className="mb-3 text-sm text-[#58636F]">
+                        {sortable
+                            ? 'Drag a product to change its place on the staff menu'
+                            : activeCategory === null
+                              ? 'Pick a category to change the order of its products'
+                              : 'Clear the search and show active and hidden products to change the order'}
+                    </p>
+                )}
+
+                {shown.length ? (
                     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(164px,1fr))] sm:gap-3">
-                        {products.map((p) => (
+                        {shown.map((p, i) => (
                             <ProductCard
                                 key={p.id}
                                 product={p}
+                                cardRef={sort.itemRef(p.id)}
+                                style={sort.style(i)}
+                                dragged={sort.isDragged(i)}
+                                settling={sort.active && !sort.isDragged(i)}
+                                handle={
+                                    sortable ? (
+                                        <button
+                                            type="button"
+                                            aria-label={`Move ${p.name}: drag, or use the arrow keys`}
+                                            disabled={pending !== null}
+                                            {...sort.handle(i)}
+                                            onKeyDown={(e) => {
+                                                const step =
+                                                    e.key === 'ArrowLeft' ||
+                                                    e.key === 'ArrowUp'
+                                                        ? -1
+                                                        : e.key ===
+                                                                'ArrowRight' ||
+                                                            e.key ===
+                                                                'ArrowDown'
+                                                          ? 1
+                                                          : 0;
+                                                const to = i + step;
+
+                                                if (
+                                                    step !== 0 &&
+                                                    to >= 0 &&
+                                                    to < shown.length
+                                                ) {
+                                                    e.preventDefault();
+                                                    save(
+                                                        moveId(
+                                                            shown.map(
+                                                                (x) => x.id,
+                                                            ),
+                                                            i,
+                                                            to,
+                                                        ),
+                                                    );
+                                                }
+                                            }}
+                                            className={clsx(
+                                                'absolute top-2 left-2 z-[1] grid size-10 touch-none place-items-center rounded-[10px] bg-white/95 text-[#58636F] shadow-[0_1px_4px_rgba(20,28,38,0.18)] hover:text-[#1B222B] disabled:opacity-40',
+                                                sort.isDragged(i)
+                                                    ? 'cursor-grabbing'
+                                                    : 'cursor-grab',
+                                            )}
+                                        >
+                                            <GripIcon />
+                                        </button>
+                                    ) : null
+                                }
                                 categoryName={
                                     p.category?.name ??
                                     categoryName(p.category_id)
@@ -252,6 +364,11 @@ function SideButton({
 
 function ProductCard({
     product,
+    cardRef,
+    style,
+    dragged,
+    settling,
+    handle,
     categoryName,
     canEdit,
     canDelete,
@@ -260,6 +377,13 @@ function ProductCard({
     onDelete,
 }: {
     product: Product;
+    cardRef: (element: HTMLElement | null) => void;
+    style?: CSSProperties;
+    /** Being dragged: lifted above the others. */
+    dragged: boolean;
+    /** Another card is being dragged: slide smoothly to the new place. */
+    settling: boolean;
+    handle: ReactNode;
     categoryName: string;
     canEdit: boolean;
     canDelete: boolean;
@@ -294,7 +418,16 @@ function ProductCard({
     );
 
     return (
-        <article className="flex flex-col overflow-hidden rounded-[14px] border border-[#DADFE5] bg-white">
+        <article
+            ref={cardRef}
+            style={style}
+            className={clsx(
+                'relative flex flex-col overflow-hidden rounded-[14px] border border-[#DADFE5] bg-white',
+                dragged && 'z-10 shadow-[0_10px_28px_rgba(20,28,38,0.22)]',
+                settling && 'transition-transform duration-150',
+            )}
+        >
+            {handle}
             {canEdit ? (
                 <button
                     type="button"

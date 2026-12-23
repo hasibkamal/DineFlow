@@ -7,6 +7,7 @@ use App\Modules\Product\Models\Product;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class ProductRepository
 {
@@ -36,6 +37,35 @@ class ProductRepository
             ->when($sortBy === 'sort_order', fn (Builder $q) => $q->orderByRaw('sort_order IS NULL'))
             ->orderBy($sortBy, $sortDirection)
             ->paginate($perPage);
+    }
+
+    /**
+     * Put a category's products in the given order. Products missing from the list (such as one
+     * added meanwhile) keep their order after the listed ones.
+     *
+     * @param  list<int>  $ids
+     */
+    public function reorder(int $categoryId, array $ids): void
+    {
+        DB::transaction(function () use ($categoryId, $ids): void {
+            $position = array_flip($ids);
+            $ordered = Product::query()
+                ->withoutArchived()
+                ->where('category_id', $categoryId)
+                ->orderByRaw('sort_order IS NULL')
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->sortBy(fn (Product $product, int $index): int => $position[$product->id] ?? count($ids) + $index)
+                ->values();
+
+            foreach ($ordered as $index => $product) {
+                if ($product->sort_order !== $index + 1) {
+                    $product->update(['sort_order' => $index + 1]);
+                }
+            }
+        });
     }
 
     /**

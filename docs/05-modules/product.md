@@ -83,7 +83,9 @@ Photos are passed to the services separately as an `UploadedFile`.
 | `update($category, $dto, $image)` | Updates the names; `replaceFile()` swaps the photo when a new one is given |
 | `delete($category)` | Soft-deletes the category; `ProductCategoryObserver` deletes its products too |
 
-`ProductCategoryRepository::move($category, 'up'|'down')` swaps a category with its neighbour in the menu order.
+`ProductCategoryRepository::reorder($ids)` saves the menu order after a drag; categories missing from the list keep their order after the listed ones. `ProductCategoryRepository::move($category, 'up'|'down')` swaps a category with its neighbour, for the arrow keys on the drag handle.
+
+`ProductRepository::reorder($categoryId, $ids)` saves the order of one category's products after a drag (their `sort_order`, the order on the staff menu); products missing from the list keep their order after the listed ones.
 
 ## Observers
 
@@ -121,8 +123,10 @@ Photos are passed to the services separately as an `UploadedFile`.
 | GET | `/admin/products/{product}` | `admin.products.show` |
 | GET/PUT | `/admin/products/{product}/edit`, `/admin/products/{product}` | `admin.products.edit`, `.update` |
 | DELETE | `/admin/products/{product}` | `admin.products.destroy` |
+| POST | `/admin/products/reorder` | `admin.products.reorder` (`category_id` and its product `ids` in the new order; `ReorderProductsRequest`, policy `reorder`) |
 | POST | `/admin/products/{product}/toggle-active` | `admin.products.toggle-active` |
 | GET/POST/PUT/DELETE | `/admin/product-categories/...` | `admin.product-categories.*` (resource) |
+| POST | `/admin/product-categories/reorder` | `admin.product-categories.reorder` (`ids` in the new order; `ReorderProductCategoriesRequest`, policy `reorder`) |
 | POST | `/admin/product-categories/{productCategory}/move` | `admin.product-categories.move` |
 
 Saving a product returns to the product list filtered to its category; saving a category returns to the category list.
@@ -144,9 +148,11 @@ See [API reference](../06-api/authentication-api.md): `GET /api/product-categori
   - Search and an "Active and hidden" filter.
   - Product cards with a photo or dish drawing, name, category, price and a show/hide switch.
   - "Add product" and clicking a card open `ProductForm` in a dialog.
+  - With one category picked, no search and "Active and hidden" shown, each card has a drag handle: drag a card to change its place on the staff menu (arrow keys on the handle move it one place). Otherwise a hint says how to get there.
 - **`ProductForm`**: photo (with preview and a client-side 2 MB check), name, Japanese name, price, category, and "Show on the staff menu".
-- **Categories page** (`components/categories/CategoryList.tsx`): categories in menu order with move up and move down, edit and delete. "Add category" and edit open `CategoryForm` in a dialog.
+- **Categories page** (`components/categories/CategoryList.tsx`): categories in menu order; drag a category by its handle to move it (arrow keys on the handle move it one place), plus edit and delete. "Add category" and edit open `CategoryForm` in a dialog.
 - **`CategoryForm`**: photo, name, Japanese name.
+- Both pages sort with `useDragSort` (`resources/js/Core/Admin/composables/useDragSort.ts`): the item follows the pointer (mouse or touch), lands on the nearest place, and the others slide aside; the new order shows at once and is saved in one request.
 - **`MenuDish`**: shows the photo, or the dish drawing when there is none. **`MenuSwitch`** is the switch control.
 - **`format.ts`**: `yen()`, which formats as `¥1,500`.
 

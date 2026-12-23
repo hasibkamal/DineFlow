@@ -66,6 +66,33 @@ class ProductCategoryRepository
         });
     }
 
+    /**
+     * Put the categories in the given order. Categories missing from the list (such as one
+     * added meanwhile) keep their order after the listed ones.
+     *
+     * @param  list<int>  $ids
+     */
+    public function reorder(array $ids): void
+    {
+        DB::transaction(function () use ($ids): void {
+            $position = array_flip($ids);
+            $ordered = ProductCategory::query()
+                ->withoutArchived()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->sortBy(fn (ProductCategory $category, int $index): int => $position[$category->id] ?? count($ids) + $index)
+                ->values();
+
+            foreach ($ordered as $index => $category) {
+                if ($category->sort_order !== $index + 1) {
+                    $category->update(['sort_order' => $index + 1]);
+                }
+            }
+        });
+    }
+
     public function find(int $id): ?ProductCategory
     {
         return ProductCategory::find($id);

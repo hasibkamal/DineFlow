@@ -19,6 +19,7 @@ Route::middleware(['web', 'auth', 'verified', 'check'])->group(function () {
         ->prefix('admin/products')
         ->name('admin.products.')
         ->group(function () {
+            Route::post('/reorder', 'reorder')->name('reorder');
             Route::post('/{product}/toggle-active', 'toggleActive')->name('toggle-active');
         });
 
@@ -27,6 +28,8 @@ Route::middleware(['web', 'auth', 'verified', 'check'])->group(function () {
     | Product Master Data
     |--------------------------------------------------------------------------
     */
+    Route::post('admin/product-categories/reorder', [ProductCategoryController::class, 'reorder'])
+        ->name('admin.product-categories.reorder');
     Route::resource('admin/product-categories', ProductCategoryController::class)
         ->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'])
         ->names('admin.product-categories');

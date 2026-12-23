@@ -28,6 +28,14 @@ class ProductCategoryPolicy
         return $user->can(ProductPermission::ProductCategoryEdit->value);
     }
 
+    /**
+     * Changing the menu order of the categories.
+     */
+    public function reorder(User $user): bool
+    {
+        return $user->can(ProductPermission::ProductCategoryEdit->value);
+    }
+
     public function delete(User $user, ProductCategory $category): bool
     {
         return $user->can(ProductPermission::ProductCategoryDelete->value);

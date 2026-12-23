@@ -5,6 +5,7 @@ namespace App\Modules\Product\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Modules\Product\DTOs\ProductDTO;
 use App\Modules\Product\Enums\ProductStatus;
+use App\Modules\Product\Http\Requests\Admin\ReorderProductsRequest;
 use App\Modules\Product\Http\Requests\Admin\StoreProductRequest;
 use App\Modules\Product\Http\Requests\Admin\UpdateProductRequest;
 use App\Modules\Product\Http\Resources\Admin\ProductCategoryResource;
@@ -31,6 +32,19 @@ class ProductController extends Controller
     /**
      * Display a listing of products.
      */
+    /**
+     * Save a category's product order after a product was dragged to a new place.
+     */
+    public function reorder(ReorderProductsRequest $request): RedirectResponse
+    {
+        $this->repository->reorder(
+            $request->integer('category_id'),
+            array_map(intval(...), $request->validated('ids')),
+        );
+
+        return back();
+    }
+
     public function index(Request $request): Response
     {
         $this->authorize('viewAny', Product::class);

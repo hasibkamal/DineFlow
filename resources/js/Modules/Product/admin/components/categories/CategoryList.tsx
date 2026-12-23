@@ -1,10 +1,4 @@
-import {
-    ChevronDownIcon,
-    ChevronUpIcon,
-    PencilIcon,
-    PlusIcon,
-    TrashIcon,
-} from '@heroicons/react/24/outline';
+import { PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
@@ -13,8 +7,10 @@ import { toast } from 'sonner';
 
 import { ConfirmModal } from '@/Core/Admin/components';
 import { FormDialog } from '@/Core/Admin/components/Form';
+import { GripIcon } from '@/Core/Admin/components/GripIcon';
+import { useDragSort } from '@/Core/Admin/composables/useDragSort';
 import { usePermission } from '@/Core/Admin/composables/usePermission';
-import { destroy, move } from '@/routes/admin/product-categories';
+import { destroy, move, reorder } from '@/routes/admin/product-categories';
 import { index as productsIndex } from '@/routes/admin/products';
 
 import type { ProductCategory } from '../../types/categories/category';
@@ -37,6 +33,37 @@ export function CategoryList({
         null,
     );
 
+    /** The order just dropped, shown until the server confirms it. */
+    const [pending, setPending] = useState<number[] | null>(null);
+
+    const byId = new Map(categories.map((c) => [c.id, c]));
+    const shown = pending
+        ? pending
+              .map((id) => byId.get(id))
+              .filter((c): c is ProductCategory => c !== undefined)
+        : categories;
+
+    const sort = useDragSort({
+        ids: shown.map((c) => c.id),
+        onDrop: (ids) => save(ids),
+        disabled: busy !== null || pending !== null,
+    });
+
+    function save(ids: number[]) {
+        setPending(ids);
+        router.post(
+            reorder.url(),
+            { ids },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onError: () => toast.error('Could not save the new order'),
+                onFinish: () => setPending(null),
+            },
+        );
+    }
+
+    /** The arrow keys on the drag handle move a category one place. */
     const moveCategory = (
         category: ProductCategory,
         direction: 'up' | 'down',
@@ -75,7 +102,8 @@ export function CategoryList({
         <div className="max-w-[860px]">
             <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
                 <p className="min-w-[200px] flex-1 text-sm text-[#58636F]">
-                    The staff screen shows categories in this order
+                    The staff screen shows categories in this order. Drag a
+                    category to move it
                 </p>
                 {can('product.category.create') && (
                     <button
@@ -89,37 +117,52 @@ export function CategoryList({
                 )}
             </div>
 
-            {categories.length ? (
+            {shown.length ? (
                 <ul className="rounded-[14px] border border-[#DADFE5] bg-white px-3 py-0.5 sm:px-4 sm:py-1">
-                    {categories.map((c, i) => (
+                    {shown.map((c, i) => (
                         <li
                             key={c.id}
+                            ref={sort.itemRef(c.id)}
+                            style={sort.style(i)}
                             className={clsx(
-                                'flex min-h-[72px] items-center gap-1.5 sm:min-h-16 sm:gap-2.5',
+                                'relative flex min-h-[72px] items-center gap-1.5 bg-white sm:min-h-16 sm:gap-2.5',
                                 i > 0 && 'border-t border-[#EBEEF2]',
-                                c.status !== 'active' && 'opacity-55',
+                                sort.isDragged(i)
+                                    ? 'z-10 rounded-[10px] shadow-[0_6px_18px_rgba(20,28,38,0.16)]'
+                                    : sort.active &&
+                                          'transition-transform duration-150',
+                                c.status !== 'active' &&
+                                    !sort.isDragged(i) &&
+                                    'opacity-55',
                             )}
                         >
                             {canEdit && (
-                                <span className="-ml-2 flex flex-col sm:flex-row">
-                                    <IconButton
-                                        label={`Move up ${c.name}`}
-                                        disabled={i === 0 || busy !== null}
-                                        onClick={() => moveCategory(c, 'up')}
-                                    >
-                                        <ChevronUpIcon className="size-5" />
-                                    </IconButton>
-                                    <IconButton
-                                        label={`Move down ${c.name}`}
-                                        disabled={
-                                            i === categories.length - 1 ||
-                                            busy !== null
+                                <button
+                                    type="button"
+                                    aria-label={`Move ${c.name}: drag, or use the arrow keys`}
+                                    disabled={busy !== null || pending !== null}
+                                    {...sort.handle(i)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'ArrowUp' && i > 0) {
+                                            e.preventDefault();
+                                            moveCategory(c, 'up');
+                                        } else if (
+                                            e.key === 'ArrowDown' &&
+                                            i < shown.length - 1
+                                        ) {
+                                            e.preventDefault();
+                                            moveCategory(c, 'down');
                                         }
-                                        onClick={() => moveCategory(c, 'down')}
-                                    >
-                                        <ChevronDownIcon className="size-5" />
-                                    </IconButton>
-                                </span>
+                                    }}
+                                    className={clsx(
+                                        '-ml-2 grid h-11 w-8 flex-none touch-none place-items-center rounded-lg text-[#8A95A1] hover:bg-[#F4F6F8] hover:text-[#58636F] disabled:opacity-35',
+                                        sort.isDragged(i)
+                                            ? 'cursor-grabbing'
+                                            : 'cursor-grab',
+                                    )}
+                                >
+                                    <GripIcon />
+                                </button>
                             )}
                             <MenuDish
                                 photo={c.image_url}
