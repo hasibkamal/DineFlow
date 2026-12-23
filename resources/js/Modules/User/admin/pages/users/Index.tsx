@@ -115,8 +115,11 @@ export default function AdminUsersIndex({ users }: AdminUsersIndexProps) {
                                     >
                                         <b>{user.name}</b>
                                         <small>
-                                            {roleLabel(user.roles, user.user_type)},{' '}
-                                            {user.email}
+                                            {roleLabel(
+                                                user.roles,
+                                                user.user_type,
+                                            )}
+                                            , {user.email}
                                         </small>
                                     </Link>
                                     <span

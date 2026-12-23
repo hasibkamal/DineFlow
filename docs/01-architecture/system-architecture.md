@@ -11,7 +11,7 @@ The app has two surfaces:
 | Staff ordering screen | `/tables`, `/orders`, `/settings` | Admin and staff users taking orders | Full screen, no layout (`StaffShell`) |
 | Admin panel | `/admin/...` | Admin users | `AdminLayout` |
 
-Seven backend modules: Auth, CMS, Dashboard, Notification, Order, Product and User.
+Eight backend modules: Auth, CMS, Dashboard, Notification, Order, Product, Report and User.
 
 Users are typed by `App\Modules\User\Enums\UserType`:
 
@@ -53,7 +53,6 @@ Users are typed by `App\Modules\User\Enums\UserType`:
 ```plaintext
 app/
 ├── Helpers/                    # Global helpers, autoloaded via _index.php
-│   ├── response.php            # responseOk(), responseCreated(), responseError(), …
 │   └── utility.php             # generateTrackingNumber(), uploadFile(), replaceFile(), generateSlug(),
 │                               # bootModel(), categoryMenu(), generatePDF(), configuration()
 ├── Http/
@@ -73,6 +72,7 @@ app/
     ├── Notification/           # Email (plus SMS/WhatsApp stubs) notifications, test page
     ├── Order/                  # Orders, rounds, items; staff history; admin order pages
     ├── Product/                # Menu products and categories
+    ├── Report/                 # Item sales, item summary, daily sales, daily close
     └── User/                   # User accounts and profiles, account status pages
 ```
 
@@ -105,7 +105,7 @@ ModuleName/
 └── Services/
 ```
 
-Optional: `Actions/`, `Events/`, `Listeners/`, `Middleware/`, `Traits/`, `Helpers/` (Auth), `Imports/` (Product), `Mail/` and `Resources/views/emails/` (Notification).
+Optional: `Actions/`, `Events/`, `Listeners/`, `Middleware/`, `Traits/`, `Imports/` (Product), `Mail/` and `Resources/views/emails/` (Notification).
 
 Each module registers itself in `Providers/{Module}ServiceProvider.php`: `loadMigrationsFrom()`, `loadRoutesFrom()` for each route file, `loadViewsFrom()` where needed, `Gate::policy()` bindings and `Model::observe()` registrations. All providers are listed in `bootstrap/providers.php`.
 
@@ -136,7 +136,7 @@ Route groups:
 | `auth.permissions` | Permission names via roles, plus a synthetic `user-roles.access` when the user can manage roles |
 | `auth.roles` | The user's role names |
 | `sidebarOpen` | From the `sidebar_state` cookie |
-| `categoryMenu` | Cached (1h) active categories: id, name, name_ja, slug, art |
+| `categoryMenu` | Cached (1h) active categories: id, name, name_ja, slug, art. Empty on `/admin` pages, which don't show it |
 | `configuration` | Cached (1h) restaurant settings, plus up to 8 categories and 4 products |
 | `adminCounts` | On `/admin` pages for users with `order.view`: `pending` and `cancelRequests` counts for the sidebar badges |
 
@@ -147,6 +147,9 @@ Route groups:
 - **Audit columns:** the `defaultFields()` migration macro plus `bootModel()` (or observers) stamp `created_by`, `updated_by` and `deleted_by`. Deleting also sets `is_archive`.
 - **Cascade deletes:** handled in observers (`deleting`), not by database foreign keys.
 - **Money:** product prices are whole yen, tax included (unsigned integers). Order totals, item prices and payment amounts are decimals.
+- **Caching:** `configuration()` and `categoryMenu()` are cached for an hour under the `configuration` and `category_menu` keys. `ConfigurationObserver`, `ProductCategoryObserver` (create, update, delete, restore) and `ProductObserver` clear them, so changes show at once.
+- **No lazy loading:** `AppServiceProvider` calls `Model::preventLazyLoading()` outside production, so a relation that isn't eager loaded throws in tests and local development instead of causing an N+1 query. Eager load with `with()` or `load()`.
+- **Indexes:** besides the `defaultFields()` indexes, `orders` is indexed on (`order_status`, `order_date`), (`order_status`, `paid_at`) and `table_number`; `order_rounds` and `order_items` on `order_id`, and `order_items` on `round_id` and `product_id`.
 
 ## Core flows
 
@@ -172,10 +175,9 @@ resources/js/
 ├── actions/            # Wayfinder-generated controller action helpers
 ├── routes/             # Wayfinder-generated named route helpers
 ├── wayfinder/          # Wayfinder runtime
-├── Stores/             # Global stores (sidebar.store.ts)
 ├── Core/
-│   ├── Admin/          # Admin shell: components (Sidebar, Header, Table, Pagination, Form kit, …),
-│   │                   # composables (usePermission, …), navigation, utils
+│   ├── Admin/          # Admin shell: components (Sidebar, Header, Table, Pagination, Form kit,
+│   │                   # GripIcon, …), composables (usePermission, useDragSort, …), navigation, utils
 │   ├── Frontend/       # Shared pieces for non-admin pages
 │   ├── Layouts/        # AdminLayout, AuthLayout, FrontendLayout
 │   └── Shared/         # UI primitives, composables, types, utils
@@ -196,13 +198,13 @@ Controllers render `Module/Section/area/Page` (e.g. `Product/Admin/products/Inde
 ### Layouts
 
 - No layout: the staff screen pages `CMS/Frontend/tables/Index`, `CMS/Frontend/settings/Index` and `Order/Frontend/orders/Index`. They draw their own chrome with `StaffShell`.
-- `AuthLayout`: `auth/Login`, `auth/Register`, `auth/ForgotPassword`, `auth/ResetPassword`, `auth/ConfirmPassword`, `auth/VerifyEmail`.
+- `AuthLayout`: `auth/Login`, `auth/Register`, `auth/ForgotPassword`, `auth/ResetPassword`, `auth/ConfirmPassword`, `auth/VerifyEmail`. Login and ConfirmPassword draw the design's centred card with `AuthCard` and `PasswordField` (`Modules/Auth/frontend/components/AuthCard.tsx`).
 - `FrontendLayout`: other `auth/*` pages and pages whose name contains `/Frontend/`.
 - `AdminLayout`: everything else.
 
 ### Admin design
 
-The admin shell follows the DineFlow admin design: a 236px sidebar on a `#F4F6F8` background, white cards with `#DADFE5` borders, and the main blue `#1F5FBF`. Other colours: ink `#1B222B`, soft text `#58636F`, green `#1E8A4C`, red `#C8372D`. The shell styles live in `resources/css/admin/momo-shell.css`; the staff screen's styles live in `resources/css/staff.css`.
+The admin shell follows the DineFlow admin design: a 236px sidebar on a `#F4F6F8` background, white cards with `#DADFE5` borders, and the main blue `#1F5FBF`. Other colours: ink `#1B222B`, soft text `#58636F`, green `#1E8A4C`, red `#C8372D`. The shell styles live in `resources/css/admin/momo-shell.css`. The order desk, reports, dashboard and login card share `resources/css/admin/order-desk.css`, scoped under `.od`. The staff screen's styles live in `resources/css/staff.css`.
 
 ### Dish drawings
 

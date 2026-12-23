@@ -13,7 +13,7 @@ return new class extends Migration
             $table->string('tracking_number')->unique()->nullable();
             $table->unsignedBigInteger('user_id')->nullable();
             $table->string('order_type')->default('restaurant')->nullable();
-            $table->string('table_number')->nullable();
+            $table->string('table_number')->nullable()->index();
             $table->decimal('total_amount', 12, 2)->nullable();
             $table->decimal('paid_amount', 12, 2)->nullable();
             $table->string('payment_method')->nullable();
@@ -27,6 +27,9 @@ return new class extends Migration
             $table->dateTime('paid_at')->nullable();
             $table->tinyInteger('print_request')->default(0);
             $table->defaultFields();
+
+            $table->index(['order_status', 'order_date']);
+            $table->index(['order_status', 'paid_at']);
         });
     }
 

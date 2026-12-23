@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('order_rounds', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id')->nullable();
-            $table->unsignedBigInteger('order_id')->nullable();
+            $table->unsignedBigInteger('order_id')->nullable()->index();
             $table->string('table_number')->nullable();
             $table->tinyInteger('is_printed')->default(0);
             $table->defaultFields();

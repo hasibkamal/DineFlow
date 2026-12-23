@@ -32,7 +32,8 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * Define the props that are shared by default.
+     * Define the props that are shared by default. The storefront category menu is skipped on
+     * admin pages, which never show it.
      *
      * @see https://inertiajs.com/shared-data
      *
@@ -40,8 +41,7 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        $user = $request->user();
-        $user?->profile;
+        $user = $request->user()?->loadMissing('profile');
 
         return [
             ...parent::share($request),
@@ -52,18 +52,15 @@ class HandleInertiaRequests extends Middleware
                 'roles' => $user ? $user->getRoleNames()->values()->all() : [],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'categoryMenu' => categoryMenu(),
+            'categoryMenu' => fn () => $request->is('admin', 'admin/*') ? [] : categoryMenu(),
             'configuration' => configuration(),
             'adminCounts' => fn () => $this->adminCounts($request, $user),
         ];
     }
 
     /**
-     * Flat list of permission names the user holds via their roles, plus a
-     * synthetic 'user-roles.access' flag for the User Roles screen, which
-     * Company/Vendor Admins reach via RolePolicy::assignmentScopeFor()
-     * even though they hold no explicit 'user.*' permission — they can
-     * only assign roles to users within their own company/vendor.
+     * Permission names the user holds via their roles, plus a synthetic 'user-roles.access' flag
+     * when RolePolicy::assignmentScopeFor() lets them manage someone's roles (it shows the User Roles menu).
      *
      * @return list<string>
      */

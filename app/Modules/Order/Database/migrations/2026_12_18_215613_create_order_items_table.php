@@ -11,9 +11,9 @@ return new class extends Migration
         Schema::create('order_items', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id')->nullable();
-            $table->unsignedBigInteger('order_id')->nullable();
-            $table->unsignedBigInteger('round_id')->nullable();
-            $table->unsignedBigInteger('product_id')->nullable();
+            $table->unsignedBigInteger('order_id')->nullable()->index();
+            $table->unsignedBigInteger('round_id')->nullable()->index();
+            $table->unsignedBigInteger('product_id')->nullable()->index();
             $table->string('price')->nullable();
             $table->string('quantity')->nullable();
             $table->defaultFields();

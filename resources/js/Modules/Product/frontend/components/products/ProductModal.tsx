@@ -21,7 +21,6 @@ const ProductModal: React.FC<ProductModalProps> = ({
     const [quantity, setQuantity] = useState(1);
     const { image, handleAddToCart } = useProductAction({ product });
 
-
     return (
         <>
             <MainModal

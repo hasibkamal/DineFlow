@@ -99,7 +99,7 @@ The staff pages render without a layout and draw their own chrome with `componen
   - `orders/`, `tables/`, `settings/`: one hook per page.
 - **`Dish`** draws an item's photo or dish drawing. **`Icon`** holds the staff screen icons.
 
-The `components/home/` and `components/cart/` folders are left over from the old storefront. Nothing renders `HomePage` or `Cart` any more; only `CartDrawer` is still imported, by the `FrontendLayout` header (`Core/Frontend/components/Header/HeaderTop.tsx`).
+The `components/cart/` folder is left over from the old storefront. `CartDrawer` (with `Cart` and `CartItem`) is still imported by the `FrontendLayout` header (`Core/Frontend/components/Header/HeaderTop.tsx`). The old home page components have been removed.
 
 ### Admin (`resources/js/Modules/CMS/admin/`)
 

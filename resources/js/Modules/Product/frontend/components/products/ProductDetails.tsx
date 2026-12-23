@@ -19,7 +19,6 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
 }) => {
     const { image, handleAddToCart } = useProductAction({ product });
 
-
     const eyebrow = product.category?.name ?? '';
 
     const crumbs = [

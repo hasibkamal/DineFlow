@@ -28,12 +28,15 @@ class ProductObserver
         }
     }
 
-    public function created(Product $product): void
+    /**
+     * Refresh the cached footer product list after a create, update or restore (restoring saves the model).
+     */
+    public function saved(Product $product): void
     {
         Cache::forget('configuration');
     }
 
-    public function updated(Product $product): void
+    public function deleted(Product $product): void
     {
         Cache::forget('configuration');
     }

@@ -18,8 +18,7 @@ Authentication lives at `app/Modules/Auth/`. It serves as the foundational modul
 ```plaintext
 app/Modules/Auth/
 ├── Actions/
-│   ├── AssignRoleAction.php
-│   └── SyncPermissionAction.php
+│   └── AssignRoleAction.php
 ├── Controllers/
 │   ├── Admin/
 │   │   ├── PermissionController.php
@@ -48,8 +47,6 @@ app/Modules/Auth/
 ├── Events/
 │   ├── RoleAssigned.php
 │   └── UserLoggedIn.php
-├── Helpers/
-│   └── PermissionHelper.php
 ├── Listeners/
 │   └── UpdateLastLogin.php
 ├── Middleware/
@@ -73,10 +70,14 @@ app/Modules/Auth/
 ├── Routes/
 │   ├── admin.php   # roles/permissions/user-roles CRUD + profile + security (session auth)
 │   └── api.php      # read-only roles/permissions lookups (Sanctum)
-└── Services/
-    ├── AuthService.php
-    ├── PermissionService.php
-    └── RoleService.php
+├── Services/
+│   ├── AuthService.php
+│   ├── PermissionService.php
+│   └── RoleService.php
+└── Traits/
+    ├── HasPermissions.php
+    ├── PasswordValidationRules.php
+    └── ProfileValidationRules.php
 ```
 
 There is no `Routes/web.php` in this module — public login/register/password-reset pages are owned by Fortify itself (see below); this module only supplies the Inertia views and the credential-verification/user-creation callbacks Fortify calls into.

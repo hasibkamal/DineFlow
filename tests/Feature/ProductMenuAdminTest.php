@@ -320,3 +320,11 @@ test('a category keeps its Japanese name', function () {
 
     expect(ProductCategory::where('name', 'Curry')->sole()->name_ja)->toBe('カレー');
 });
+
+test('admin pages do not share the storefront category menu', function () {
+    ProductCategory::factory()->create();
+
+    $this->actingAs(menuAdmin())
+        ->get(route('admin.products.index'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('categoryMenu', []));
+});

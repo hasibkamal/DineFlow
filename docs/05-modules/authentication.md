@@ -14,14 +14,12 @@ Handles user authentication (via Fortify), role/permission definitions and assig
 | `UserRepository` | User DB queries |
 | `RoleRepository` | Role DB queries |
 | `PermissionRepository` | Permission DB queries |
-| `PermissionHelper` | Permission lookup/formatting helper |
 
 ## Actions
 
 | Action | Purpose |
 |--------|---------|
 | `AssignRoleAction` | Atomic role assignment to a user |
-| `SyncPermissionAction` | Permission synchronization for a role |
 
 ## Events
 
@@ -79,6 +77,7 @@ Self-registration creates a pending `staff` account with no role (see [04-core/a
 
 - `admin/pages/` — `roles/` (Index, Create, Show, Edit), `permissions/` (Index, Create, Show, Edit), `user-roles/` (Index, Show, Edit), `profile/Edit`, `security/Edit`
 - `frontend/pages/auth/` — `Login`, `Register`, `ForgotPassword`, `ResetPassword`, `ConfirmPassword`, `VerifyEmail`, `TwoFactorChallenge` (rendered by Fortify)
+- `frontend/components/AuthCard.tsx` — `AuthCard` (the design's centred sign-in card: logo, title, subtitle, footer) and `PasswordField` (password input with a show/hide button). `Login` and `ConfirmPassword` use them; the other auth pages still use the older `AuthLayout` form style.
 
 ## Database
 

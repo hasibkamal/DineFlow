@@ -258,7 +258,7 @@ if (! function_exists('configuration')) {
     {
         return cache()->remember('configuration', 3600, function () {
             return [
-                'configuration' => Configuration::class::query()->first()?->toArray() ?? [],
+                'configuration' => Configuration::query()->first()?->toArray() ?? [],
 
                 'categories' => ProductCategory::active()
                     ->withoutArchived()

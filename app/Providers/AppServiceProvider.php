@@ -6,6 +6,7 @@ use App\Modules\Auth\Middleware\ApiAuthenticate;
 use App\Modules\Auth\Middleware\PermissionMiddleware;
 use App\Modules\Auth\Middleware\RoleMiddleware;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -33,7 +34,8 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Configure default behaviors for production-ready applications.
+     * Configure default behaviors for production-ready applications. Outside production a
+     * lazy-loaded relation throws, so N+1 queries are caught in tests and development.
      */
     protected function configureDefaults(): void
     {
@@ -42,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
         DB::prohibitDestructiveCommands(
             app()->isProduction(),
         );
+
+        Model::preventLazyLoading(! app()->isProduction());
 
         Password::defaults(fn (): ?Password => app()->isProduction()
             ? Password::min(12)

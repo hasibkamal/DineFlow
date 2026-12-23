@@ -7,17 +7,7 @@
 @import './admin/tooltip.css';
 @import './admin/momo-shell.css';
 @import './admin/users.css' layer(components);
-@import './admin/stepper.css' layer(components);
-@import './admin/categories.css' layer(components);
-@import './admin/sub-categories.css' layer(components);
-@import './admin/products.css' layer(components);
-@import './admin/orders.css' layer(components);
 @import './admin/order-desk.css' layer(components);
-@import './admin/dashboard.css' layer(components);
-@import './admin/rich-text-editor.css' layer(components);
-@import './admin/credit-accounts.css' layer(components);
-@import './admin/credit-transactions.css' layer(components);
-@import './admin/credit-account-panels.css' layer(components);
 
 @source '../views';
 @source not '../../node_modules';

@@ -36,16 +36,17 @@ class ProductCategoryObserver
         $category->products()->get()->each(fn ($product) => $product->delete());
     }
 
-    public function created(ProductCategory $category): void
+    /**
+     * Refresh the cached menus after a create, update or restore (restoring saves the model).
+     */
+    public function saved(ProductCategory $category): void
     {
-        Cache::forget('web_menu');
-        Cache::forget('configuration');
+        $this->forgetMenus();
     }
 
-    public function updated(ProductCategory $category): void
+    public function deleted(ProductCategory $category): void
     {
-        Cache::forget('web_menu');
-        Cache::forget('configuration');
+        $this->forgetMenus();
     }
 
     /**
@@ -56,5 +57,14 @@ class ProductCategoryObserver
         if ($category->image) {
             Storage::disk('public')->delete($category->image);
         }
+    }
+
+    /**
+     * Drop the cached storefront category menu and footer lists (see categoryMenu() and configuration()).
+     */
+    private function forgetMenus(): void
+    {
+        Cache::forget('category_menu');
+        Cache::forget('configuration');
     }
 }

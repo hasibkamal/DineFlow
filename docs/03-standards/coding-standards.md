@@ -51,15 +51,17 @@ Repositories must:
 - Reusable components per module in `components/`
 - No business logic in UI components
 - Use `useForm` from `@inertiajs/react` for form state and submission
-- Use `STEP_FIELDS` arrays in composables to route server-side validation errors to the correct wizard step
-- Import from a module's `index.ts` re-export (e.g., `@/Modules/Product/admin`), not from deep paths
+- Import module files by their full path (e.g., `@/Modules/Product/frontend/types/products/product`); modules have no barrel `index.ts`
 - Prefer Tailwind CSS v4 utility classes; no custom CSS unless unavoidable
 - Use TypeScript strict types throughout; no `any`
 - Use HeadlessUI components (`Listbox`, `Combobox`, `Dialog`, etc.) for interactive UI primitives
 - Use the shared `NumberInput` (`@/Core/Shared/components/number-input`, usually via a module's `NumberField`) for quantity/amount fields instead of `<input type="number">`
 - Gate action buttons with `usePermission().can('permission.name')`, using the shared `auth.permissions` prop
 - Use Wayfinder-generated helpers from `@/actions/` or `@/routes/` for URL generation
-- The dashboard draws its charts with plain markup. If a Chart.js chart is needed, register it through `@/Core/Shared/utils/chart.ts`
+- Charts are drawn with plain markup and CSS (the dashboard's `Bars` component); there is no charting library
+- For drag-to-sort lists use `useDragSort` (`@/Core/Admin/composables/useDragSort`) with `GripIcon` on the handle, and give the handle arrow keys too
+- Times that depend on the clock or time zone ("5 min ago", a live clock) must come from `useNow()` (`@/Modules/Order/admin/components/orders/DeskGrid`), which is `null` during server rendering, to avoid hydration mismatches
+- Eager load the relations a page uses: lazy loading throws outside production (`Model::preventLazyLoading()`)
 - Build admin add and edit forms from the Form kit (`@/Core/Admin/components/Form`): `FormDialog` on the list page, `FormPage` for the `Create` and `Edit` pages
 - Format yen with `yen()` (`@/Modules/Product/admin/components/menu/format`)
 

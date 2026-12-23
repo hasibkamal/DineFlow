@@ -78,7 +78,6 @@ const authLayoutPages = new Set([
 
 /** Full-screen pages that bring their own chrome, such as the staff ordering screen. */
 const pagesWithoutLayout = new Set([
-    'welcome',
     'CMS/Frontend/tables/Index',
     'CMS/Frontend/settings/Index',
     'Order/Frontend/orders/Index',

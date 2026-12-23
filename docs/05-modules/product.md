@@ -91,12 +91,12 @@ Photos are passed to the services separately as an `UploadedFile`.
 
 - `ProductObserver`:
   - Sets the slug on create, and again when the name changes.
-  - Clears the `configuration` cache on create and update.
+  - Clears the `configuration` cache when saved (create, update, restore) or deleted.
   - Deletes the photo when the product is force-deleted.
 - `ProductCategoryObserver`:
   - Sets the slug in the same way.
   - Cascades a delete to the category's products.
-  - Clears the `web_menu` and `configuration` caches on create and update.
+  - Clears the `category_menu` and `configuration` caches when saved (create, update, restore) or deleted.
   - Deletes the photo when the category is force-deleted.
 
 ## Requests
@@ -106,6 +106,8 @@ Photos are passed to the services separately as an `UploadedFile`.
 | `StoreProductRequest` / `UpdateProductRequest` | `category_id`, `name`, `name_ja`, `price` (whole yen, 0–10,000,000), `sort_order`, `status`, `image` (JPEG/PNG/GIF/WEBP, max 2 MB) |
 | `StoreProductCategoryRequest` / `UpdateProductCategoryRequest` | `name`, `name_ja`, `image` (JPEG/PNG/GIF/WEBP, max 2 MB) |
 | `MoveProductCategoryRequest` | `direction`: `up` or `down` |
+| `ReorderProductCategoriesRequest` | `ids`: distinct ids of categories that exist and aren't archived, in the new order |
+| `ReorderProductsRequest` | `category_id` (must exist); `ids`: distinct ids of that category's products, not archived, in the new order |
 
 ## Policies
 

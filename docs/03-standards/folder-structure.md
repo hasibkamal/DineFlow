@@ -4,7 +4,7 @@
 
 ```plaintext
 app/
-├── Helpers/                # Global helper functions (response.php, utility.php)
+├── Helpers/                # Global helper functions (utility.php)
 ├── Http/
 │   ├── Controllers/        # Base Controller only
 │   └── Middleware/         # CheckUser (`check`), HandleInertiaRequests
@@ -71,34 +71,32 @@ resources/js/
 ├── app.tsx             # Inertia bootstrap (page + layout resolution)
 ├── actions/            # Wayfinder-generated controller action helpers
 ├── routes/             # Wayfinder-generated named route helpers
-├── Stores/             # Global state stores (sidebar)
 ├── wayfinder/          # Wayfinder runtime
 ├── Core/               # Shared frontend infrastructure
-│   ├── Admin/          # Admin-only components (incl. the Form kit), composables, navigation, utils
+│   ├── Admin/          # Admin-only components (Form kit, GripIcon, …), composables (useDragSort, …), navigation, utils
 │   ├── Frontend/       # Shared pieces for non-admin pages (FrontendLayout header and footer)
 │   ├── Layouts/        # AdminLayout, AuthLayout, FrontendLayout
 │   └── Shared/
-│       ├── components/ # Shared UI primitives (button, dialog, select, number-input, stepper, …)
+│       ├── components/ # Shared UI primitives (button, dialog, input, number-input, two-factor modal, …)
 │       ├── composables/
 │       ├── types/
-│       └── utils/      # chart.ts, rich-text.ts, format.ts, permission.ts
+│       └── utils/      # permission.ts, utils.ts (cn)
 └── Modules/            # Feature modules
     └── {ModuleName}/
         ├── admin/      # Admin audience
         │   ├── components/{area}/   # Module-specific UI components, grouped by area (e.g. products/)
         │   ├── composables/{area}/  # Module-specific hooks
         │   ├── pages/{area}/        # Inertia page components (Index, Create, Show, Edit, …)
-        │   ├── types/{area}/        # TypeScript interfaces
-        │   └── index.ts             # Re-exports for cross-module imports (where present)
+        │   └── types/{area}/        # TypeScript interfaces
         └── frontend/   # Staff ordering screen and account pages, same shape
 ```
 
 An Inertia page named `Product/Admin/products/Show` resolves to `Modules/Product/admin/pages/products/Show.tsx`.
 
-Import from a module using its `index.ts`:
+Modules have no barrel `index.ts`; import the file you need directly:
 
 ```ts
-import type { Product, ProductCategory } from '@/Modules/Product/admin';
+import type { Product } from '@/Modules/Product/frontend/types/products/product';
 ```
 
 ## Key Rules
@@ -109,4 +107,5 @@ import type { Product, ProductCategory } from '@/Modules/Product/admin';
 - Each module's `ServiceProvider` also registers its policies (`Gate::policy()`), observers and view namespace.
 - New classes belong inside their owning module's directory, not in a shared top-level `app/` location.
 - Each module's `Database/` directory contains `Factories/`, `Seeders/`, and `migrations/` subdirectories.
-- Frontend modules that expose an `index.ts` re-export their types and components through it; prefer importing from the module index over deep paths when one exists.
+- Import module files by their full path. Don't add barrel `index.ts` files: they hide unused exports from the dead-code checks.
+- Shared behaviour belongs in `Core/` (for example `useDragSort` and `GripIcon` for drag-to-sort lists, used by categories and products).
