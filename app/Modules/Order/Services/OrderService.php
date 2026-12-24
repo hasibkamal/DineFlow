@@ -3,12 +3,14 @@
 namespace App\Modules\Order\Services;
 
 use App\Models\User;
-use App\Modules\CMS\Models\Configuration;
 use App\Modules\Order\DTOs\OrderDTO;
 use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Enums\OrderType;
 use App\Modules\Order\Enums\PaymentMethod;
 use App\Modules\Order\Enums\PaymentStatus;
+use App\Modules\Order\Events\OrderCanceled;
+use App\Modules\Order\Events\OrderPaid;
+use App\Modules\Order\Events\RoundPlaced;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderRound;
 use App\Modules\Order\Repositories\OrderRepository;
@@ -29,7 +31,8 @@ class OrderService
 
     /**
      * Send a batch of items to the kitchen for a table: adds a round to the table's running
-     * order (opening one if needed), prices the items from the menu and flags the order for printing when kitchen tickets print automatically.
+     * order (opening one if needed) and prices the items from the menu. `RoundPlaced` lets the
+     * Print module queue the round's kitchen ticket.
      *
      * @param  list<array{product_id: int, quantity: int}>  $lines
      */
@@ -60,10 +63,9 @@ class OrderService
                 ]);
             }
 
-            $order->update([
-                'total_amount' => $order->items()->get()->sum(fn ($item) => $item->subtotal()),
-                'print_request' => $order->print_request || $this->printsKitchenTicketsAutomatically(),
-            ]);
+            $this->repository->update($order, ['total_amount' => $this->itemsTotal($order)]);
+
+            RoundPlaced::dispatch($round, $staff);
 
             return $round;
         });
@@ -111,23 +113,6 @@ class OrderService
     }
 
     /**
-     * Ask for the order to be printed (picked up by the printing client).
-     * A kitchen print also marks the printed rounds: every round, or only the given one.
-     */
-    public function requestPrint(Order $order, string $kind = 'bill', ?int $roundId = null): bool
-    {
-        return DB::transaction(function () use ($order, $kind, $roundId): bool {
-            if ($kind === 'kitchen') {
-                $order->rounds()
-                    ->when($roundId, fn ($query) => $query->whereKey($roundId))
-                    ->update(['is_printed' => true]);
-            }
-
-            return $this->repository->update($order, ['print_request' => true]);
-        });
-    }
-
-    /**
      * Record the payment and complete the order. The amounts per method must add up to the total.
      * A first payment stamps `paid_at` and marks every round printed; changing it keeps both.
      *
@@ -149,6 +134,8 @@ class OrderService
             ]);
 
             $order->rounds()->update(['is_printed' => true]);
+
+            OrderPaid::dispatch($order);
         });
 
         return $order->refresh();
@@ -178,10 +165,14 @@ class OrderService
      */
     public function cancel(Order $order, string $reason): Order
     {
-        $this->repository->update($order, [
-            'order_status' => OrderStatus::Canceled,
-            'cancel_reason' => $reason,
-        ]);
+        DB::transaction(function () use ($order, $reason): void {
+            $this->repository->update($order, [
+                'order_status' => OrderStatus::Canceled,
+                'cancel_reason' => $reason,
+            ]);
+
+            OrderCanceled::dispatch($order);
+        });
 
         return $order->refresh();
     }
@@ -215,9 +206,7 @@ class OrderService
 
             $order->rounds()->whereDoesntHave('items')->get()->each->delete();
 
-            $this->repository->update($order, [
-                'total_amount' => $order->items()->get()->sum(fn ($item) => $item->subtotal()),
-            ]);
+            $this->repository->update($order, ['total_amount' => $this->itemsTotal($order)]);
         });
 
         return $order->refresh();
@@ -252,6 +241,14 @@ class OrderService
     }
 
     /**
+     * The sum of the order's item subtotals, added up in the database.
+     */
+    private function itemsTotal(Order $order): float
+    {
+        return round((float) $order->items()->sum(DB::raw('price * quantity')), 2);
+    }
+
+    /**
      * The single method used, or mixed for more than one.
      *
      * @param  array{cash: int, card: int, paypay: int}  $amounts
@@ -261,13 +258,5 @@ class OrderService
         $used = array_keys(array_filter($amounts, fn (int $amount): bool => $amount > 0));
 
         return count($used) > 1 ? PaymentMethod::Mixed->value : ($used[0] ?? PaymentMethod::Cash->value);
-    }
-
-    /**
-     * The "Print kitchen tickets automatically" setting; on when there are no settings yet.
-     */
-    private function printsKitchenTicketsAutomatically(): bool
-    {
-        return (bool) (Configuration::query()->value('auto_print_kitchen') ?? true);
     }
 }

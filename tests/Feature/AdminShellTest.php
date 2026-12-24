@@ -11,6 +11,7 @@ use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
 use App\Modules\Order\Models\OrderRound;
+use App\Modules\Print\Models\PrintJob;
 use App\Modules\Product\Models\Product;
 use App\Modules\User\Enums\UserStatus;
 use App\Modules\User\Enums\UserType;
@@ -85,8 +86,10 @@ test('the dashboard reports today\'s sales, floor activity and best sellers', fu
         'table_number' => '1', 'total_amount' => 2300, 'created_at' => now()->subMinutes(30), 'order_date' => now()->subMinutes(30),
     ]);
     OrderItem::factory()->create(['order_id' => $open->id, 'product_id' => $momo->id, 'price' => '900', 'quantity' => '2']);
-    OrderRound::factory()->create(['order_id' => $open->id]);
-    OrderRound::factory()->create(['order_id' => $open->id, 'is_printed' => true]);
+    $waiting = OrderRound::factory()->create(['order_id' => $open->id]);
+    $printed = OrderRound::factory()->create(['order_id' => $open->id, 'is_printed' => true]);
+    PrintJob::factory()->create(['order_id' => $open->id, 'round_id' => $waiting->id]);
+    PrintJob::factory()->printed()->create(['order_id' => $open->id, 'round_id' => $printed->id]);
 
     $paid = Order::factory()->paid()->status(OrderStatus::Completed)->create([
         'table_number' => '2', 'total_amount' => 2800, 'paid_amount' => 2800, 'cash_amount' => 1800, 'card_amount' => 1000,

@@ -7,7 +7,7 @@ use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Enums\OrderType;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderItem;
-use App\Modules\Order\Models\OrderRound;
+use App\Modules\Print\Repositories\PrintJobRepository;
 use App\Modules\Product\Enums\ProductStatus;
 use App\Modules\Product\Models\Product;
 use App\Modules\Product\Models\ProductCategory;
@@ -208,10 +208,7 @@ class DashboardRepository
 
         return [
             'cancel_requests' => (clone $open)->where('order_status', OrderStatus::CancelRequest)->count(),
-            'print_requests' => OrderRound::query()
-                ->where('is_printed', false)
-                ->whereIn('order_id', (clone $open)->select('id'))
-                ->count(),
+            'print_requests' => app(PrintJobRepository::class)->openCount(),
             'pending' => (clone $open)->count(),
             'unpaid' => $this->yen((clone $open)->sum('total_amount')),
             'completed' => (int) ($counts[OrderStatus::Completed->value] ?? 0),

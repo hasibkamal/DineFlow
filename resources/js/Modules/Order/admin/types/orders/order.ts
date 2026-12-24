@@ -15,7 +15,6 @@ export interface Option {
 export interface OrderUser {
     id: number;
     name: string;
-    email: string;
 }
 
 export interface OrderRound {
@@ -58,8 +57,6 @@ export interface Order {
     order_date: string | null;
     /** When the payment was first taken. */
     paid_at: string | null;
-    print_request: boolean;
-    items_count?: number;
     /** Total quantity over all items, on list rows. */
     items_quantity?: number;
     rounds?: OrderRound[];

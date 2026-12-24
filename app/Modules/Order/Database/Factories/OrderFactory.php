@@ -30,7 +30,6 @@ class OrderFactory extends Factory
             'payment_status' => PaymentStatus::Unpaid,
             'order_status' => OrderStatus::Pending,
             'order_date' => fake()->dateTimeBetween('-1 week'),
-            'print_request' => false,
             'is_archive' => false,
         ];
     }

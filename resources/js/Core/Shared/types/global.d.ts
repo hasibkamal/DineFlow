@@ -7,7 +7,11 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             /** Order badge counts for the admin sidebar; null off admin pages. */
-            adminCounts?: { pending: number; cancelRequests: number } | null;
+            adminCounts?: {
+                pending: number;
+                cancelRequests: number;
+                printRequests: number;
+            } | null;
             [key: string]: unknown;
         };
     }

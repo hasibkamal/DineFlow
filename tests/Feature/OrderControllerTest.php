@@ -64,7 +64,7 @@ test('the order tables have the requested and default columns', function () {
 
     expect(Schema::hasColumns('orders', [
         'id', 'tracking_number', 'user_id', 'order_type', 'table_number', 'total_amount', 'paid_amount', 'payment_method',
-        'card_amount', 'cash_amount', 'paypay_amount', 'payment_status', 'order_status', 'order_date', 'print_request', ...$defaults,
+        'card_amount', 'cash_amount', 'paypay_amount', 'payment_status', 'order_status', 'order_date', ...$defaults,
     ]))->toBeTrue()
         ->and(Schema::hasColumns('order_rounds', ['id', 'user_id', 'order_id', 'table_number', 'is_printed', ...$defaults]))->toBeTrue()
         ->and(Schema::hasColumns('order_items', ['id', 'user_id', 'order_id', 'round_id', 'product_id', 'price', 'quantity', ...$defaults]))->toBeTrue();
@@ -76,7 +76,6 @@ test('a new order gets the database defaults, a tracking number and an order dat
     expect($order->order_type)->toBe('restaurant')
         ->and($order->payment_status)->toBe(PaymentStatus::Unpaid)
         ->and($order->order_status)->toBe(OrderStatus::Pending)
-        ->and($order->print_request)->toBeFalse()
         ->and($order->tracking_number)->toStartWith('ORD-')
         ->and($order->order_date)->not->toBeNull();
 });
@@ -110,7 +109,7 @@ test('managers can list orders newest first, excluding archived ones, with statu
     $older = Order::factory()->create(['order_date' => now()->subHour()]);
     $newer = Order::factory()->status(OrderStatus::Completed)->create(['order_date' => now()]);
     Order::factory()->create(['is_archive' => true]);
-    OrderItem::factory()->count(2)->create(['order_id' => $newer->id]);
+    OrderItem::factory()->count(2)->create(['order_id' => $newer->id, 'quantity' => '1']);
 
     $this->actingAs(orderViewer())
         ->get(route('admin.orders.index'))
@@ -119,7 +118,7 @@ test('managers can list orders newest first, excluding archived ones, with statu
             ->component('Order/Admin/orders/Index', false)
             ->has('orders.data', 2)
             ->where('orders.data.0.id', $newer->id)
-            ->where('orders.data.0.items_count', 2)
+            ->where('orders.data.0.items_quantity', 2)
             ->where('orders.data.1.id', $older->id)
             ->where('stats.pending', 1)
             ->where('stats.completed', 1)
@@ -265,20 +264,6 @@ test('users without delete permission cannot delete orders', function () {
     $this->assertNotSoftDeleted($order);
 });
 
-test('a print can be requested for an order', function () {
-    $order = Order::factory()->create();
-
-    $this->actingAs(orderManager())
-        ->post(route('admin.orders.print-request', $order))
-        ->assertRedirect();
-
-    expect($order->refresh()->print_request)->toBeTrue();
-
-    $this->actingAs(orderViewer())
-        ->post(route('admin.orders.print-request', $order))
-        ->assertForbidden();
-});
-
 test('rounds and items are linked through the round_id column', function () {
     $round = OrderRound::factory()->create();
     $item = OrderItem::factory()->create(['order_id' => $round->order_id, 'round_id' => $round->id]);
@@ -286,34 +271,6 @@ test('rounds and items are linked through the round_id column', function () {
     expect($round->items->pluck('id')->all())->toBe([$item->id])
         ->and($item->round->is($round))->toBeTrue()
         ->and($round->order->items->pluck('id')->all())->toBe([$item->id]);
-});
-
-test('a kitchen print marks the rounds printed, all of them or just the one asked for', function () {
-    $order = Order::factory()->create();
-    [$first, $second] = OrderRound::factory()->count(2)->create(['order_id' => $order->id, 'is_printed' => false]);
-
-    $this->actingAs(orderManager())
-        ->post(route('admin.orders.print-request', $order), ['kind' => 'kitchen', 'round_id' => $first->id, 'copies' => 2])
-        ->assertRedirect();
-
-    expect($first->refresh()->is_printed)->toBeTrue()
-        ->and($second->refresh()->is_printed)->toBeFalse()
-        ->and($order->refresh()->print_request)->toBeTrue();
-
-    $this->actingAs(orderManager())
-        ->post(route('admin.orders.print-request', $order), ['kind' => 'kitchen'])
-        ->assertRedirect();
-
-    expect($second->refresh()->is_printed)->toBeTrue();
-});
-
-test('a print request validates the kind, the round and the copies', function () {
-    $order = Order::factory()->create();
-    $otherRound = OrderRound::factory()->create();
-
-    $this->actingAs(orderManager())
-        ->post(route('admin.orders.print-request', $order), ['kind' => 'menu', 'round_id' => $otherRound->id, 'copies' => 10])
-        ->assertSessionHasErrors(['kind', 'round_id', 'copies']);
 });
 
 test('taking a payment completes the order and records each method', function () {
@@ -638,4 +595,16 @@ test('Uber sales show among the completed orders', function () {
             ->has('orders.data', 1)
             ->where('orders.data.0.order_type', 'uber')
             ->where('orders.data.0.payment_method', 'cash'));
+});
+
+test('only open orders can have their items edited', function () {
+    $order = Order::factory()->status(OrderStatus::Completed)->create(['total_amount' => 900]);
+    $item = OrderItem::factory()->create(['order_id' => $order->id, 'price' => '900', 'quantity' => '1']);
+
+    $this->actingAs(orderManager())
+        ->put(route('admin.orders.items.update', $order), ['items' => [['id' => $item->id, 'quantity' => 3]]])
+        ->assertSessionHasErrors('items');
+
+    expect((int) $item->refresh()->quantity)->toBe(1)
+        ->and((int) $order->refresh()->total_amount)->toBe(900);
 });

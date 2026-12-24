@@ -1,9 +1,9 @@
-import { useReceiptSettings } from '@/Modules/Order/admin/components/orders/Ticket';
 import {
     clock,
     fDate,
     yen,
 } from '@/Modules/Order/admin/composables/orders/desk';
+import { useReceiptSettings } from '@/Modules/Print/admin/components/Ticket';
 
 import { dayLabel } from '../composables/reports';
 import type { DailyClose } from '../types/reports';

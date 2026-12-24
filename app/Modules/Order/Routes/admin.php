@@ -19,7 +19,6 @@ Route::middleware(['web', 'auth', 'verified', 'check'])->group(function () {
         ->prefix('admin/orders/{order}')
         ->name('admin.orders.')
         ->group(function () {
-            Route::post('/print-request', 'requestPrint')->name('print-request');
             Route::post('/payment', 'takePayment')->name('payment');
             Route::delete('/payment', 'markUnpaid')->name('payment.destroy');
             Route::post('/cancel', 'cancel')->name('cancel');

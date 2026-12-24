@@ -1,6 +1,6 @@
 import { NavIcon } from '@/Core/Admin/components/Sidebar/NavIcon';
 import { DeskDialog } from '@/Modules/Order/admin/components/orders/DeskDialogs';
-import { useReceiptSettings } from '@/Modules/Order/admin/components/orders/Ticket';
+import { useReceiptSettings } from '@/Modules/Print/admin/components/Ticket';
 
 import { yen } from '../composables/reports';
 import type { ReportTable } from '../composables/reports';

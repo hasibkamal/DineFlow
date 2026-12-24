@@ -5,8 +5,13 @@ use App\Modules\CMS\Models\Configuration;
 use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Models\OrderRound;
+use App\Modules\Print\Enums\PrintKind;
+use App\Modules\Print\Enums\PrintStatus;
+use App\Modules\Print\Jobs\SendPrintJob;
+use App\Modules\Print\Models\PrintJob;
 use App\Modules\Product\Models\Product;
 use App\Modules\User\Enums\UserStatus;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
 
 function orderingStaff(): User
@@ -18,6 +23,7 @@ function orderingStaff(): User
 }
 
 test('sending a round opens an order priced from the products', function () {
+    Queue::fake();
     $staff = orderingStaff();
     $curry = Product::factory()->create(['price' => 1200]);
     $naan = Product::factory()->create(['price' => 350]);
@@ -41,7 +47,6 @@ test('sending a round opens an order priced from the products', function () {
         ->order_type->toBe('restaurant')
         ->order_status->toBe(OrderStatus::Pending)
         ->user_id->toBe($staff->id)
-        ->print_request->toBeTrue()
         ->and((float) $order->total_amount)->toBe(2750.0)
         ->and($round)
         ->order_id->toBe($order->id)
@@ -50,7 +55,14 @@ test('sending a round opens an order priced from the products', function () {
         ->and($round->items->map->only('product_id', 'price', 'quantity')->all())->toEqual([
             ['product_id' => $curry->id, 'price' => '1200', 'quantity' => '2'],
             ['product_id' => $naan->id, 'price' => '350', 'quantity' => '1'],
-        ]);
+        ])
+        ->and(PrintJob::sole())
+        ->order_id->toBe($order->id)
+        ->round_id->toBe($round->id)
+        ->kind->toBe(PrintKind::Kitchen)
+        ->print_status->toBe(PrintStatus::Queued);
+
+    Queue::assertPushed(SendPrintJob::class, fn (SendPrintJob $job): bool => $job->printJob->round_id === $round->id);
 });
 
 test('a second round is added to the table\'s running order', function () {
@@ -116,6 +128,17 @@ test('a round must be valid', function (array $payload, string $error) {
     'unknown product' => [['table_number' => '1', 'lines' => [['product_id' => 999999, 'quantity' => 1]]], 'lines.0.product_id'],
     'zero quantity' => [['table_number' => '1', 'lines' => [['product_id' => 1, 'quantity' => 0]]], 'lines.0.quantity'],
 ]);
+
+test('a product removed from the menu cannot be sent', function () {
+    $removed = Product::factory()->create();
+    $removed->delete();
+
+    $this->actingAs(orderingStaff())
+        ->post(route('orders.store'), ['table_number' => '1', 'lines' => [['product_id' => $removed->id, 'quantity' => 1]]])
+        ->assertSessionHasErrors('lines.0.product_id');
+
+    expect(Order::count())->toBe(0);
+});
 
 test('guests cannot send rounds', function () {
     $this->post(route('orders.store'), ['table_number' => '1'])
@@ -184,5 +207,6 @@ test('a round waits for a manual print when kitchen tickets do not print automat
             'lines' => [['product_id' => $product->id, 'quantity' => 1]],
         ]);
 
-    expect(Order::sole()->print_request)->toBeFalse();
+    expect(PrintJob::sole()->print_status)->toBe(PrintStatus::Waiting)
+        ->and(OrderRound::sole()->is_printed)->toBeFalse();
 });

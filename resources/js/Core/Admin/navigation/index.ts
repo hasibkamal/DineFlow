@@ -28,7 +28,7 @@ export interface NavigationTree {
      */
     userTypes?: UserType[];
     /** Key of the shared `adminCounts` prop to show as a badge. */
-    badge?: 'pending' | 'cancelRequests';
+    badge?: 'pending' | 'cancelRequests' | 'printRequests';
     /** Show the badge in red when its count is above zero. */
     hot?: boolean;
 }
@@ -60,6 +60,15 @@ export const navigation: NavigationTree[] = [
                 title: 'Pending orders',
                 icon: 'pending',
                 badge: 'pending',
+                permission: 'order.view',
+            },
+            {
+                id: 'orders.print-requests',
+                type: 'item',
+                path: '/admin/print-requests',
+                title: 'Print requests',
+                icon: 'printer',
+                badge: 'printRequests',
                 permission: 'order.view',
             },
             {

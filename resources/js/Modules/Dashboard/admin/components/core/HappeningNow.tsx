@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { NavIcon } from '@/Core/Admin/components/Sidebar/NavIcon';
 import { yen } from '@/Modules/Order/admin/composables/orders/desk';
 import { index as ordersIndex } from '@/routes/admin/orders';
+import { index as printRequestsIndex } from '@/routes/admin/print-requests';
 
 import type { SalesStats } from '../../types/dashboard';
 
@@ -26,7 +27,7 @@ export function HappeningNow({ now }: { now: SalesStats['now'] }) {
             icon: 'printer',
             label: 'Print requests',
             count: now.print_requests,
-            href: list('pending'),
+            href: printRequestsIndex.url(),
         },
         {
             icon: 'pending',

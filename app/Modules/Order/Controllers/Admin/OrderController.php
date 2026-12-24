@@ -10,7 +10,6 @@ use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Enums\PaymentMethod;
 use App\Modules\Order\Enums\PaymentStatus;
 use App\Modules\Order\Http\Requests\Admin\CancelOrderRequest;
-use App\Modules\Order\Http\Requests\Admin\PrintOrderRequest;
 use App\Modules\Order\Http\Requests\Admin\TakeOrderPaymentRequest;
 use App\Modules\Order\Http\Requests\Admin\UpdateOrderItemsRequest;
 use App\Modules\Order\Http\Requests\Admin\UpdateOrderRequest;
@@ -133,22 +132,6 @@ class OrderController extends Controller
 
         return redirect()->to($fromList ? $previous : route('admin.orders.index'))
             ->with('success', 'Order deleted successfully');
-    }
-
-    /**
-     * Flag the order for printing.
-     */
-    public function requestPrint(PrintOrderRequest $request, Order $order): RedirectResponse
-    {
-        $this->authorize('requestPrint', $order);
-
-        $this->service->requestPrint(
-            $order,
-            $request->validated('kind') ?? 'bill',
-            $request->validated('round_id'),
-        );
-
-        return back();
     }
 
     /**

@@ -5,10 +5,11 @@ import {
     clock,
     fDate,
     METHODS,
-    receiptSettings,
     yen,
-} from '../../composables/orders/desk';
-import type { ReceiptSettings, Slip } from '../../composables/orders/desk';
+} from '@/Modules/Order/admin/composables/orders/desk';
+
+import { receiptSettings } from '../composables/tickets';
+import type { ReceiptSettings, Slip } from '../composables/tickets';
 
 /** The saved restaurant settings, from the shared configuration. */
 export function useReceiptSettings(): ReceiptSettings {

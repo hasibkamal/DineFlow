@@ -29,7 +29,7 @@ The page gets every row of the period at once, then searches, sorts and pages th
 
 The page shows the day's sales and, for today, how many orders are still open. Staff enter the opening cash (¥30,000 by default) and count each note and coin (`CashDenomination`). The page then compares what should be in the drawer (cash sales plus opening cash) with the counted total.
 
-`DailyCloseService` recomputes every total on the server and saves a snapshot to `daily_closes`, one row per business date. Closing a day again replaces its close. The close slip prints from the browser, because the print client only prints order tickets.
+`DailyCloseService` recomputes every total on the server and saves a snapshot to `daily_closes`, one row per business date. Closing a day again replaces its close. The close slip prints from the browser, because print jobs only print order tickets.
 
 `StoreDailyCloseRequest` rejects a future date, negative counts, a note longer than 80 characters and a close with no cash counted.
 

@@ -25,7 +25,6 @@ return new class extends Migration
             $table->string('cancel_reason')->nullable();
             $table->dateTime('order_date')->nullable();
             $table->dateTime('paid_at')->nullable();
-            $table->tinyInteger('print_request')->default(0);
             $table->defaultFields();
 
             $table->index(['order_status', 'order_date']);

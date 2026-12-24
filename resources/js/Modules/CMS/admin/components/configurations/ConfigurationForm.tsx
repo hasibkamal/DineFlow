@@ -9,10 +9,10 @@ import type {
     Configuration,
     ConfigurationFormData,
 } from '@/Modules/CMS/admin/types/configurations/configuration';
-import Ticket from '@/Modules/Order/admin/components/orders/Ticket';
-import { receiptSettings } from '@/Modules/Order/admin/composables/orders/desk';
-import type { Slip } from '@/Modules/Order/admin/composables/orders/desk';
 import type { Order } from '@/Modules/Order/admin/types/orders/order';
+import Ticket from '@/Modules/Print/admin/components/Ticket';
+import { receiptSettings } from '@/Modules/Print/admin/composables/tickets';
+import type { Slip } from '@/Modules/Print/admin/composables/tickets';
 
 import { ImageUploadField } from './fields';
 

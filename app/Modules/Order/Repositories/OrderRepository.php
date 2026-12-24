@@ -8,6 +8,7 @@ use App\Modules\Order\Enums\OrderType;
 use App\Modules\Order\Models\Order;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -46,7 +47,6 @@ class OrderRepository
             ->when($to, fn (Builder $query) => $query->where($dateColumn, '<=', Carbon::parse($to)->endOfDay()))
             ->when($staffId, fn (Builder $query) => $query->where('user_id', $staffId))
             ->with($this->detailRelations())
-            ->withCount('items')
             ->withSum('items as items_quantity', 'quantity')
             ->orderBy($sortBy, $sortDirection)
             ->orderBy('id', $sortDirection)
@@ -171,6 +171,17 @@ class OrderRepository
     }
 
     /**
+     * The given orders with everything the order details panel shows.
+     *
+     * @param  list<int>  $ids
+     * @return Collection<int, Order>
+     */
+    public function findWithDetails(array $ids): Collection
+    {
+        return Order::query()->whereKey($ids)->with($this->detailRelations())->get();
+    }
+
+    /**
      * Load everything the order detail page shows.
      */
     public function loadDetails(Order $order): Order
@@ -232,7 +243,7 @@ class OrderRepository
     private function detailRelations(): array
     {
         return [
-            'user:id,name,email',
+            'user:id,name',
             'rounds' => fn ($query) => $query->orderBy('id'),
             'rounds.user:id,name',
             'items' => fn ($query) => $query->orderBy('id'),

@@ -7,6 +7,7 @@ use App\Modules\Auth\Policies\RolePolicy;
 use App\Modules\Order\Enums\OrderPermission;
 use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Models\Order;
+use App\Modules\Print\Repositories\PrintJobRepository;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -78,7 +79,7 @@ class HandleInertiaRequests extends Middleware
     /**
      * The order counts the admin sidebar shows as badges, only on admin pages and for users who see orders.
      *
-     * @return array{pending: int, cancelRequests: int}|null
+     * @return array{pending: int, cancelRequests: int, printRequests: int}|null
      */
     private function adminCounts(Request $request, ?User $user): ?array
     {
@@ -97,6 +98,7 @@ class HandleInertiaRequests extends Middleware
         return [
             'pending' => (int) $counts->sum(),
             'cancelRequests' => (int) ($counts[OrderStatus::CancelRequest->value] ?? 0),
+            'printRequests' => app(PrintJobRepository::class)->openCount(),
         ];
     }
 }

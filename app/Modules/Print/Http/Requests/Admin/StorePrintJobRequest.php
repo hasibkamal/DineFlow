@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Modules\Order\Http\Requests\Admin;
+namespace App\Modules\Print\Http\Requests\Admin;
 
 use App\Modules\Order\Models\Order;
+use App\Modules\Print\Enums\PrintKind;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,10 +11,8 @@ use Illuminate\Validation\Rule;
  * Send a ticket to the printer: a kitchen ticket (the whole order or one round),
  * a guest bill, a receipt or a cancel ticket.
  */
-class PrintOrderRequest extends FormRequest
+class StorePrintJobRequest extends FormRequest
 {
-    public const KINDS = ['kitchen', 'bill', 'receipt', 'cancel'];
-
     public function authorize(): bool
     {
         return auth()->check();
@@ -28,8 +27,8 @@ class PrintOrderRequest extends FormRequest
         $order = $this->route('order');
 
         return [
-            'kind' => ['nullable', Rule::in(self::KINDS)],
-            'round_id' => ['nullable', 'integer', Rule::exists('order_rounds', 'id')->where('order_id', $order->id)],
+            'kind' => ['nullable', Rule::enum(PrintKind::class)],
+            'round_id' => ['nullable', 'integer', Rule::exists('order_rounds', 'id')->where('order_id', $order->id)->whereNull('deleted_at')],
             'copies' => ['nullable', 'integer', 'min:1', 'max:9'],
         ];
     }

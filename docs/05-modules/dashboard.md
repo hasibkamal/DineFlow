@@ -26,7 +26,7 @@ The period is compared with the same weekday last week when it is one day, and w
 | `total`, `orders`, `average`, `uber` | The period's sales, order count, average order and Uber sales |
 | `payments` | The period's `cash`, `card` and `paypay` totals |
 | `compare` | The compared period's `total`, its first day (`from`) and the period's length in `days` |
-| `now` | Open orders: `cancel_requests`, `print_requests` (rounds not printed yet), `pending` and the `unpaid` amount; plus all `completed` and `canceled` orders |
+| `now` | Open orders: `cancel_requests`, `print_requests` (open print jobs, as on Print requests), `pending` and the `unpaid` amount; plus all `completed` and `canceled` orders |
 | `tables` | Each active table, with its oldest open order (`order_id`, `since`) when occupied |
 | `hours` | Sales per hour, the period (`current`) against the whole compared days (`previous`), 11:00 to 23:00 plus any other hour with sales |
 | `best` | The period's six best-selling items, per price |

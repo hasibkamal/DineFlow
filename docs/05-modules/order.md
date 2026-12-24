@@ -2,7 +2,7 @@
 
 **Path:** `app/Modules/Order/`
 
-Orders taken on the staff screen and managed in the admin panel. A table has at most one open order at a time. Each time staff send items to the kitchen, a new **round** is added to that order, holding its **items**.
+Orders taken on the staff screen and managed in the admin panel. Printing (print jobs, the printer, Print requests) is the [Print](print.md) module. A table has at most one open order at a time. Each time staff send items to the kitchen, a new **round** is added to that order, holding its **items**.
 
 ## Models
 
@@ -26,7 +26,6 @@ Table: `orders`
 | `cancel_reason` | string | nullable; a `CancelReason` value, set when the admin cancels the order |
 | `order_date` | datetime | nullable; set to now on create when blank |
 | `paid_at` | datetime | nullable; when the payment was first taken. Changing the payment keeps it; marking unpaid clears it |
-| `print_request` | boolean | set when a round is sent or a print is requested from the admin |
 | `status`, `is_archive`, `created_by`, `updated_by`, `deleted_by` | — | via `defaultFields()` |
 | timestamps + `deleted_at` | — | soft delete |
 
@@ -68,17 +67,16 @@ Relationships: `order()`, `round()`, `product()`, `user()`. `subtotal()` returns
 
 | Method | Description |
 |--------|-------------|
-| `placeRound($tableNumber, $lines, $staff)` | In a transaction: finds the table's open order or creates one (take-out when the table is `Take Out`), adds a round, adds an item per line at the product's current price, then updates `total_amount` and sets `print_request` when the `auto_print_kitchen` setting is on (an existing request stays set) |
+| `placeRound($tableNumber, $lines, $staff)` | In a transaction: finds the table's open order or creates one (take-out when the table is `Take Out`), adds a round, adds an item per line at the product's current price, then updates `total_amount` and fires `RoundPlaced` (the Print module queues the round's kitchen ticket) |
 | `update($order, $dto)` | Updates status, payment and table |
 | `delete($order)` | Soft-deletes the order with its items and rounds |
 | `forceDelete()`, `restore()` | |
-| `requestPrint($order, $kind, $roundId)` | Sets `print_request`. A `kitchen` print also marks the round (or every round) printed |
-| `takePayment($order, $amounts)` | Stores the cash, card and PayPay amounts, `paid_amount`, `payment_method` (`mixed` for more than one), paid and completed, stamps `paid_at` once and marks every round printed |
+| `takePayment($order, $amounts)` | Stores the cash, card and PayPay amounts, `paid_amount`, `payment_method` (`mixed` for more than one), paid and completed, stamps `paid_at` once, marks every round printed and fires `OrderPaid` |
 | `markUnpaid($order)` | Clears the payment and puts the order back to pending |
-| `cancel($order, $reason)` | Cancelled, with the reason |
+| `cancel($order, $reason)` | Cancelled, with the reason; fires `OrderCanceled` |
 | `declineCancelRequest($order)` | A cancel request goes back to pending |
 | `addUberSales($date, $amounts, $staff)` | Adds a day's Uber sales: a completed, paid `uber` order with no table or items, stamped 21:00 that day, with the card, PayPay and cash amounts |
-| `updateQuantities($order, $quantities)` | Item id to quantity; 0 deletes the item, empty rounds are deleted, and the total is recalculated |
+| `updateQuantities($order, $quantities)` | Item id to quantity; 0 deletes the item, empty rounds are deleted, and the total is recalculated in the database. `UpdateOrderItemsRequest` allows open orders only |
 
 ### `StaffRoundService`
 
@@ -91,6 +89,10 @@ Builds the round lists the staff screen shows.
 
 Each round carries its order's tracking number (`order_no`), status, staff name and lines.
 
+## Events
+
+`Events/RoundPlaced` (round, staff), `Events/OrderPaid` and `Events/OrderCanceled` (order) fire inside the order's transaction. The [Print](print.md) module listens to them to queue kitchen tickets and dismiss tickets that are no longer needed.
+
 ## Repository
 
 `OrderRepository`:
@@ -98,13 +100,13 @@ Each round carries its order's tracking number (`order_no`), status, staff name 
 - `staffWithOrders()`: the staff members who have orders, for the staff filter.
 - `transactions()`: completed orders paid in the period, restaurant (dine-in and take-out), Uber or both, searchable by order ID. `transactionTotals()`: the total and the amount per payment method over the same filter, search aside.
 - `stats()`: order counts per status.
-- `findOpenForTable()`, `loadDetails()` (user, rounds with staff, items with product), `openTotalsByTable()`.
+- `findOpenForTable()`, `loadDetails()` (user, rounds with staff, items with product), `findWithDetails($ids)`, `openTotalsByTable()`.
 - `update()`, `delete()`, `forceDelete()` and `restore()`.
 
 ## Policy
 
 `OrderPolicy`:
-- `viewAny` and `view` need `order.view`. `update` and `requestPrint` need `order.edit`. `delete` needs `order.delete`.
+- `viewAny` and `view` need `order.view`. `update` needs `order.edit`. `delete` needs `order.delete`.
 - `create` allows admin and staff users. The staff screen controllers use it as their gate.
 
 ## Routes
@@ -125,7 +127,6 @@ Each round carries its order's tracking number (`order_no`), status, staff name 
 | GET | `/admin/orders/{order}/edit` | `admin.orders.edit` |
 | PUT/PATCH | `/admin/orders/{order}` | `admin.orders.update` (`UpdateOrderRequest`: `order_status`, `payment_status`, `table_number`, `payment_method`, amounts) |
 | DELETE | `/admin/orders/{order}` | `admin.orders.destroy` (back to the list it was deleted from) |
-| POST | `/admin/orders/{order}/print-request` | `admin.orders.print-request` (`PrintOrderRequest`: `kind` kitchen, bill, receipt or cancel; `round_id`; `copies` 1–9) |
 | POST | `/admin/orders/{order}/payment` | `admin.orders.payment` (`TakeOrderPaymentRequest`: `cash`, `card`, `paypay`; they must add up to the total) |
 | DELETE | `/admin/orders/{order}/payment` | `admin.orders.payment.destroy` (mark unpaid) |
 | POST | `/admin/orders/{order}/cancel` | `admin.orders.cancel` (`CancelOrderRequest`: `reason`) |
@@ -158,17 +159,15 @@ The order desk follows the design's order screens. Its styles are in `resources/
 - `pages/transactions/Index.tsx`: Transactions, under Cancelled orders in the sidebar. Period and category (restaurant, Uber or both) filters, an Add Uber sales button, the total with cash, card and PayPay, and a grid of order ID, date, category, the three amounts and the total. Rows open the details panel; an Uber entry shows its amounts and a note that it has no items.
 - `components/orders/UberSalesDialog.tsx`: Add Uber sales: the date, then card, PayPay and cash with a running total.
 - `components/orders/DeskGrid.tsx`: the grid, search box, period filter and pager both list pages share.
-- `components/orders/OrderDesk.tsx`: `useOrderDesk()` (the desk's state and actions) and `OrderDesk` (the details panel and every dialog). The panel shows the rounds with a Kitchen print each, and the actions for the status:
+- `components/orders/OrderDesk.tsx`: `useOrderDesk()` (the desk's state and actions) and `OrderDesk` (the details panel and every dialog, including the Print module's `PrintDialog`). The panel shows the rounds with a Kitchen print each, and the actions for the status:
   - Pending: Take payment, Guest bill, Kitchen, Edit order (quantity steppers) and Cancel order.
   - Completed: Print receipt, Kitchen, Change payment (or mark unpaid) and Delete order.
   - Cancelled: Delete order.
 - `components/orders/DeskDialogs.tsx`:
-  - **Print:** the ticket, copies, then sending (the paper feeds out), printed or failed (print again, print from this device, or continue). Completed orders switch between receipt and guest bill.
   - **Payment:** cash with change and quick amounts, card, PayPay or split. Once paid, the receipt is offered with the change.
   - **Cancel:** with a reason. A cancel ticket is offered when the kitchen already printed the order.
   - **Delete:** asks for confirmation.
-- `components/orders/Ticket.tsx`: the receipt-printer ticket (kitchen, extra, cancel, guest bill, receipt). It reads the restaurant name, registration number, closing lines, paper width and kitchen prices from the settings (`useReceiptSettings`). The receipt prints on its own after payment when `auto_print_receipt` is on.
-- `composables/orders/desk.ts`: formatting, totals, rounds and ticket building. The bill shows the tax included, using the dine-in and take-out rates from the settings.
+- `composables/orders/desk.ts`: formatting, totals and rounds. Tickets, their preview and the print dialog are in the [Print](print.md) module.
 - `pages/orders/Edit.tsx` with `components/orders/OrderForm.tsx`: the status, payment and table form.
 
 ### Staff screen (`resources/js/Modules/Order/frontend/`)
@@ -179,4 +178,4 @@ Cancelling items on the staff screen prints a cancel ticket for the kitchen. The
 
 ## Admin sidebar badges
 
-`HandleInertiaRequests` shares `adminCounts` (`pending`: every open order, as on the Pending list; `cancelRequests`) on admin pages for users with `order.view`. The sidebar shows them next to Pending orders and Cancel requests.
+`HandleInertiaRequests` shares `adminCounts` (`pending`: every open order, as on the Pending list; `cancelRequests`; `printRequests`: open print jobs) on admin pages for users with `order.view`. The sidebar shows them next to Pending orders, Cancel requests and Print requests.

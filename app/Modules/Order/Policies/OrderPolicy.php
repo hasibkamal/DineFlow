@@ -47,11 +47,6 @@ class OrderPolicy
         return $user->can(OrderPermission::OrderDelete->value);
     }
 
-    public function requestPrint(User $user, Order $order): bool
-    {
-        return $user->can(OrderPermission::OrderEdit->value);
-    }
-
     /**
      * Enter a day's Uber sales on the transactions page.
      */

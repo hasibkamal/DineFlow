@@ -2,16 +2,24 @@ import { router } from '@inertiajs/react';
 import clsx from 'clsx';
 import { useState } from 'react';
 import { NavIcon } from '@/Core/Admin/components/Sidebar/NavIcon';
-import orders from '@/routes/admin/orders';
+import {
+    cancelTicket,
+    PrintDialog,
+} from '@/Modules/Print/admin/components/PrintDialog';
+import type { PrintRequest } from '@/Modules/Print/admin/components/PrintDialog';
+import { useReceiptSettings } from '@/Modules/Print/admin/components/Ticket';
 import {
     billSlip,
+    kitchenSlip,
+} from '@/Modules/Print/admin/composables/tickets';
+import orders from '@/routes/admin/orders';
+import {
     clock,
     deskStatus,
     fDate,
     isUber,
     METHODS,
     payOf,
-    kitchenSlip,
     lineQty,
     linePrice,
     orderNo,
@@ -23,15 +31,8 @@ import {
     yen,
 } from '../../composables/orders/desk';
 import type { Option, Order } from '../../types/orders/order';
-import {
-    CancelDialog,
-    cancelTicket,
-    DeleteDialog,
-    PayDialog,
-    PrintDialog,
-} from './DeskDialogs';
-import type { PayJob, PrintJob } from './DeskDialogs';
-import { useReceiptSettings } from './Ticket';
+import { CancelDialog, DeleteDialog, PayDialog } from './DeskDialogs';
+import type { PayJob } from './DeskDialogs';
 
 /** What the order desk can do with an order: the row buttons and the panel use it. */
 export interface DeskActions {
@@ -47,7 +48,7 @@ export interface DeskActions {
 
 export interface DeskState {
     detail: Order | null;
-    print: PrintJob | null;
+    print: PrintRequest | null;
     pay: PayJob | null;
     cancel: Order | null;
     remove: Order | null;

@@ -41,6 +41,7 @@ For setup and everyday commands, see the [project README](../README.md).
 | [Dashboard](05-modules/dashboard.md) | The admin sales dashboard |
 | Notification | Email notifications (verification, welcome, password reset) and an admin test page at `/admin/notifications`, hidden from the sidebar; no separate doc |
 | [Order](05-modules/order.md) | Orders, rounds and items; the staff order history and round sending; the admin order lists and order page |
+| [Print](05-modules/print.md) | Print jobs for kitchen tickets, bills and receipts, the queued printer job and printer drivers, the Print requests page, the ticket preview and print dialog |
 | [Product](05-modules/product.md) | Menu products and categories, with photos, Japanese names and dish drawings |
 | [Report](05-modules/report.md) | Item wise sales, item summary, daily sales and the daily close, with CSV download and printing |
 | [User](05-modules/user.md) | User accounts and profiles, admin user management, account status pages |
@@ -50,14 +51,14 @@ For setup and everyday commands, see the [project README](../README.md).
 | Group | Items |
 |-------|-------|
 | — | Dashboard |
-| Orders | Pending orders, Cancel requests, Completed orders, Cancelled orders, Transactions |
+| Orders | Pending orders, Print requests, Cancel requests, Completed orders, Cancelled orders, Transactions |
 | Menu | Products, Categories |
 | Reports | Item wise sales, Item summary, Daily sales, Daily close |
 | Restaurant | Tables, Users, Settings |
 | System | Roles, Permissions, User roles |
 | Account | Profile, Security |
 
-Each item shows only when the user has its permission. The Pending orders and Cancel requests items show live counts.
+Each item shows only when the user has its permission. The Pending orders, Print requests and Cancel requests items show live counts.
 
 ## Rebuilding the database
 

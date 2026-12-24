@@ -11,7 +11,7 @@ The app has two surfaces:
 | Staff ordering screen | `/tables`, `/orders`, `/settings` | Admin and staff users taking orders | Full screen, no layout (`StaffShell`) |
 | Admin panel | `/admin/...` | Admin users | `AdminLayout` |
 
-Eight backend modules: Auth, CMS, Dashboard, Notification, Order, Product, Report and User.
+Nine backend modules: Auth, CMS, Dashboard, Notification, Order, Print, Product, Report and User.
 
 Users are typed by `App\Modules\User\Enums\UserType`:
 
@@ -71,6 +71,7 @@ app/
     ├── Dashboard/              # Admin sales dashboard
     ├── Notification/           # Email (plus SMS/WhatsApp stubs) notifications, test page
     ├── Order/                  # Orders, rounds, items; staff history; admin order pages
+    ├── Print/                  # Print jobs, the queued printer job, printers, Print requests
     ├── Product/                # Menu products and categories
     ├── Report/                 # Item sales, item summary, daily sales, daily close
     └── User/                   # User accounts and profiles, account status pages
@@ -158,7 +159,10 @@ Staff screen:  /tables ──► pick table ──► add items ──► send r
                                                                       │
                                    OrderService::placeRound() ◄───────┘
                                    (open order for the table, or a new one;
-                                    new round + items; total updated; print_request set)
+                                    new round + items; total updated; RoundPlaced fired)
+                                                  │
+                     Print module: QueueKitchenTicket ──► print job queued
+                                   ──► SendPrintJob ──► TicketPrinter
 
 Admin panel:   Pending orders ──► order page ──► take payment ──► Completed
                              └──► cancel order ──────────────────► Cancelled
@@ -204,7 +208,7 @@ Controllers render `Module/Section/area/Page` (e.g. `Product/Admin/products/Inde
 
 ### Admin design
 
-The admin shell follows the DineFlow admin design: a 236px sidebar on a `#F4F6F8` background, white cards with `#DADFE5` borders, and the main blue `#1F5FBF`. Other colours: ink `#1B222B`, soft text `#58636F`, green `#1E8A4C`, red `#C8372D`. The shell styles live in `resources/css/admin/momo-shell.css`. The order desk, reports, dashboard and login card share `resources/css/admin/order-desk.css`, scoped under `.od`. The staff screen's styles live in `resources/css/staff.css`.
+The admin shell follows the DineFlow admin design: a 236px sidebar on a `#F4F6F8` background, white cards with `#DADFE5` borders, and the main blue `#1F5FBF`. Other colours: ink `#1B222B`, soft text `#58636F`, green `#1E8A4C`, red `#C8372D`. The shell styles live in `resources/css/admin/momo-shell.css`. The order desk, reports, dashboard and login card share `resources/css/admin/order-desk.css`, scoped under `.od`; the print styles (Print requests, the print dialog, the ticket) are in `resources/css/admin/print.css`. The staff screen's styles live in `resources/css/staff.css`.
 
 ### Dish drawings
 
