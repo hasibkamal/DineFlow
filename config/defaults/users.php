@@ -6,14 +6,14 @@ use App\Modules\User\Enums\UserType;
 return [
     [
         'name' => 'Super Admin',
-        'email' => 'superadmin@ib.com',
+        'email' => 'admin@momos.com',
         'password' => 'password',
         'type' => UserType::Admin->value,
         'role' => RolesEnum::SuperAdmin->value,
     ],
     [
         'name' => 'Developer',
-        'email' => 'developer@ib.com',
+        'email' => 'developer@momos.com',
         'password' => 'password',
         'type' => UserType::Admin->value,
         'role' => RolesEnum::Developer->value,
